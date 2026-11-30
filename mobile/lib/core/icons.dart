@@ -53,6 +53,13 @@ class Ic {
   static const IconData camera = LucideIcons.camera;
   static const IconData image = LucideIcons.image;
   static const IconData chart = LucideIcons.trendingUp;
+  static const IconData power = LucideIcons.power;
+  static const IconData timer = LucideIcons.timer;
+  static const IconData route = LucideIcons.route;
+  static const IconData coins = LucideIcons.coins;
+  static const IconData trophy = LucideIcons.trophy;
+  static const IconData banknote = LucideIcons.banknote;
+  static const IconData pencil = LucideIcons.pencil;
 }
 
 IconData periodIcon(String? id) => switch (id) {

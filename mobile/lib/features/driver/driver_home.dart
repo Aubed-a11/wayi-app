@@ -13,6 +13,7 @@ import '../../core/theme.dart';
 import '../../core/ui.dart';
 import '../client/map_widgets.dart';
 import '../espaces/account_sheet.dart';
+import '../espaces/pro_ui.dart';
 import 'gps_share.dart';
 
 /// Espace livreur : en ligne / hors ligne, courses proposees, course en cours, gains
@@ -144,158 +145,190 @@ class _DriverHomeState extends State<DriverHome> with WidgetsBindingObserver {
     final pending = _driver['pendingApproval'] == true;
     final suspended = _driver['suspended'] == true;
     final recent = ((_d?['recentDeliveries'] as List?) ?? []).whereType<Map>().toList();
+    final name = asStr(_driver['name'], 'Livreur');
     return Scaffold(
-      body: SafeArea(
-        child: RefreshIndicator(
-          color: C.brand,
-          onRefresh: _load,
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 40), children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 16, 6, 16),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFF8A2B), C.brand, Color(0xFFB8402A)]),
-                borderRadius: BorderRadius.circular(R.lg),
-                boxShadow: softShadow,
-              ),
-              child: Row(children: [
-                Container(
-                  width: 50, height: 50, alignment: Alignment.center,
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: 0.4))),
-                  child: Text(asStr(_driver['name']).isEmpty ? 'L' : asStr(_driver['name']).substring(0, 1).toUpperCase(), style: h3(Colors.white)),
-                ),
-                const SizedBox(width: 14),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(asStr(_driver['name']), style: h3(Colors.white), overflow: TextOverflow.ellipsis),
-                  Text([_vehicleLabel(asStr(v['type'])), asStr(v['plate'])].where((x) => x.isNotEmpty).join(' · '), style: small(Colors.white.withValues(alpha: 0.85))),
-                ])),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
-                  child: Row(children: [
-                    const Icon(Ic.star, size: 14, color: C.brand),
-                    const SizedBox(width: 4),
-                    Text(asNum(_stats['rating'], 5).toStringAsFixed(1), style: font(size: 13, weight: FontWeight.w800)),
-                  ]),
-                ),
-                IconButton(
-                  icon: const Icon(Ic.user, color: Colors.white),
-                  onPressed: () => showAccountSheet(context, passwordPath: '/drivers/me/password', onLogout: _logout),
-                ),
-              ]),
-            ),
-            const SizedBox(height: 20),
-            _OnlineCard(online: _online, busy: _busy, status: _status, disabled: suspended, onTap: _toggleOnline),
-            if (_gpsError != null) ...[const SizedBox(height: 10), Notice(_gpsError!)],
-            if (suspended) ...[
-              const SizedBox(height: 12),
-              Notice(pending
-                  ? "Ton compte est en attente de validation par l'équipe WAYI. Tu pourras passer en ligne dès qu'il sera activé."
-                  : "Ton compte est suspendu pour le moment. Contacte l'équipe WAYI."),
-            ],
-            if (_ping != null && _active == null) ...[const SizedBox(height: 18), _pingCard(_ping!)],
-            if (_active != null) ...[const SizedBox(height: 18), _activeCard(_active!)],
-            if (_active == null && _ping == null && _online) ...[
-              const SizedBox(height: 18),
+      backgroundColor: const Color(0xFFF6F7F9),
+      body: RefreshIndicator(
+        color: C.brand,
+        onRefresh: _load,
+        child: ListView(padding: EdgeInsets.zero, children: [
+          ProHero(
+            dark: !_online,
+            leading: HeroAvatar(name),
+            overline: _online ? (_status == 'busy' ? 'En course' : 'En ligne') : 'Hors ligne',
+            title: name,
+            subtitle: [_vehicleLabel(asStr(v['type'])), asStr(v['plate'])].where((x) => x.isNotEmpty).join(' · '),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               Container(
-                padding: const EdgeInsets.all(18),
-                decoration: cardBox(radius: R.md),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
                 child: Row(children: [
-                  const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: C.brand)),
-                  const SizedBox(width: 14),
-                  Expanded(child: Text("En attente d'une course. Garde l'appli ouverte ou en arrière-plan, on te prévient.", style: body())),
+                  const Icon(Ic.star, size: 14, color: Color(0xFFF2A50D)),
+                  const SizedBox(width: 4),
+                  Text(asNum(_stats['rating'], 5).toStringAsFixed(1), style: font(size: 13, weight: FontWeight.w800)),
                 ]),
               ),
-            ],
-            const SizedBox(height: 24),
-            Text("Aujourd'hui", style: h3()),
-            const SizedBox(height: 12),
-            Row(children: [
-              _Tile(value: '${asNum(_stats['todayDeliveries']).toInt()}', label: 'Courses'),
-              const SizedBox(width: 10),
-              _Tile(value: fcfa(asNum(_stats['todayEarnings'])), label: 'Gains'),
+              const SizedBox(width: 8),
+              HeroIconButton(icon: Ic.user, tooltip: 'Mon compte', onTap: () => showAccountSheet(context, passwordPath: '/drivers/me/password', onLogout: _logout)),
             ]),
-            const SizedBox(height: 10),
-            Row(children: [
-              _Tile(value: fcfa(asNum(_stats['monthlyEarnings'])), label: 'Ce mois'),
-              const SizedBox(width: 10),
-              _Tile(value: '${asNum(_stats['totalDeliveries']).toInt()}', label: 'Courses au total'),
+            bottom: Column(children: [
+              _OnlineSwitch(online: _online, busy: _busy, status: _status, disabled: suspended, onTap: _toggleOnline),
+              const SizedBox(height: 12),
+              Row(children: [
+                HeroStat(value: fcfa(asNum(_stats['todayEarnings'])), label: "Gains aujourd'hui", icon: Ic.coins, highlight: true),
+                const SizedBox(width: 8),
+                HeroStat(value: '${asNum(_stats['todayDeliveries']).toInt()}', label: 'Courses', icon: Ic.route),
+              ]),
             ]),
-            if (recent.isNotEmpty) ...[
-              const SizedBox(height: 24),
-              Text('Dernières livraisons', style: h3()),
-              const SizedBox(height: 8),
-              for (final o in recent)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(width: 40, height: 40, decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(12)), child: const Icon(Ic.check, size: 18, color: C.success)),
-                  title: Text(asStr(o['restaurantName']), style: font(size: 14.5, weight: FontWeight.w700)),
-                  subtitle: Text(dateOf(asStr(o['deliveredAt'], asStr(o['createdAt']))), style: small()),
-                  trailing: Text('+${fcfa((asNum(o['deliveryFee']) * 0.8).round())}', style: font(weight: FontWeight.w800, color: C.success)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (_gpsError != null) ...[Notice(_gpsError!), const SizedBox(height: 12)],
+              if (suspended) ...[
+                Notice(pending
+                    ? "Ton compte est en attente de validation par l'équipe WAYI. Tu pourras passer en ligne dès qu'il sera activé."
+                    : "Ton compte est suspendu pour le moment. Contacte l'équipe WAYI."),
+                const SizedBox(height: 12),
+              ],
+              if (_ping != null && _active == null) ...[_pingCard(_ping!), const SizedBox(height: 4)],
+              if (_active != null) ...[_activeCard(_active!), const SizedBox(height: 4)],
+              if (_active == null && _ping == null) _waitingCard(),
+              ProSection('Mes gains'),
+              Row(children: [
+                ProStat(icon: Ic.wallet, tone: C.success, value: fcfa(asNum(_stats['monthlyEarnings'])), label: 'Ce mois'),
+                const SizedBox(width: 10),
+                ProStat(icon: Ic.trophy, tone: const Color(0xFF8B5CF6), value: '${asNum(_stats['totalDeliveries']).toInt()}', label: 'Courses au total'),
+              ]),
+              ProSection('Dernières livraisons', count: recent.isEmpty ? null : '${recent.length}'),
+              if (recent.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: cardBox(radius: 20),
+                  child: Row(children: [
+                    const Icon(Ic.bike, color: C.muted),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text('Tes courses terminées apparaîtront ici, avec ce que tu as gagné.', style: small(C.ink2))),
+                  ]),
+                )
+              else
+                Container(
+                  decoration: cardBox(radius: 20),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(children: [
+                    for (var i = 0; i < recent.length; i++) ...[
+                      if (i > 0) const Divider(height: 1, indent: 68),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        child: Row(children: [
+                          Container(width: 42, height: 42, decoration: BoxDecoration(color: C.successSoft, borderRadius: BorderRadius.circular(13)), child: const Icon(Ic.check, size: 18, color: C.success)),
+                          const SizedBox(width: 12),
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(asStr(recent[i]['restaurantName']), style: font(size: 14.5, weight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(dateOf(asStr(recent[i]['deliveredAt'], asStr(recent[i]['createdAt']))), style: small()),
+                          ])),
+                          Text('+${fcfa((asNum(recent[i]['deliveryFee']) * 0.8).round())}', style: font(size: 14.5, weight: FontWeight.w800, color: C.success)),
+                        ]),
+                      ),
+                    ],
+                  ]),
                 ),
-            ],
-          ]),
-        ),
+            ]),
+          ),
+        ]),
       ),
     );
   }
+
+  Widget _waitingCard() => Container(
+        padding: const EdgeInsets.all(18),
+        decoration: cardBox(radius: 22),
+        child: Row(children: [
+          Container(
+            width: 52, height: 52,
+            decoration: BoxDecoration(color: _online ? C.brandSoft : C.surface, borderRadius: BorderRadius.circular(16)),
+            child: _online
+                ? const Padding(padding: EdgeInsets.all(15), child: CircularProgressIndicator(strokeWidth: 2.4, color: C.brand))
+                : const Icon(Ic.power, color: C.muted),
+          ),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_online ? 'En attente d\'une course' : 'Tu es hors ligne', style: font(size: 15.5, weight: FontWeight.w800)),
+            const SizedBox(height: 3),
+            Text(_online ? "Garde l'appli ouverte ou en arrière-plan : une alerte sonne dès qu'une course arrive." : 'Passe en ligne pour recevoir les courses des restaurants proches.', style: small()),
+          ])),
+        ]),
+      );
 
   String _vehicleLabel(String t) => {'moto': 'Moto', 'velo': 'Vélo', 'voiture': 'Voiture', 'tricycle': 'Tricycle'}[t] ?? t;
 
   Widget _pingCard(Map<String, dynamic> p) {
     final exp = DateTime.tryParse(asStr(p['expiresAt']));
     final left = exp?.difference(DateTime.now()).inSeconds.clamp(0, 999);
+    final total = asNum(p['timeoutSeconds'], 20).toDouble();
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(R.lg)),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2A2F3A), Color(0xFF15181F)]),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24, offset: const Offset(0, 10))],
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text('Nouvelle course', style: h3(Colors.white)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(color: C.brand, borderRadius: BorderRadius.circular(999)),
+            child: Text('Nouvelle course', style: font(size: 12, weight: FontWeight.w800, color: Colors.white)),
+          ),
           const Spacer(),
-          if (left != null) Text('${left}s', style: font(size: 15, weight: FontWeight.w800, color: C.brand)),
+          if (left != null)
+            SizedBox(
+              width: 46, height: 46,
+              child: Stack(alignment: Alignment.center, children: [
+                CircularProgressIndicator(value: total > 0 ? (left / total).clamp(0.0, 1.0) : null, strokeWidth: 3.5, color: C.brand, backgroundColor: Colors.white12),
+                Text('$left', style: font(size: 14, weight: FontWeight.w800, color: Colors.white)),
+              ]),
+            ),
         ]),
+        const SizedBox(height: 12),
+        Text('Tu gagnes', style: font(size: 12.5, color: Colors.white60)),
+        Text(fcfa(asNum(p['estimatedEarnings'])), style: font(size: 30, weight: FontWeight.w800, color: Colors.white, spacing: -0.5)),
         const SizedBox(height: 14),
-        _Line(icon: Ic.store, text: asStr(p['restaurantName']), light: true),
-        _Line(icon: Ic.pin, text: [asStr(p['address']), asStr(p['landmark'])].where((x) => x.isNotEmpty).join(' · '), light: true),
+        _Step(icon: Ic.store, title: asStr(p['restaurantName']), hint: 'Récupération', first: true),
+        _Step(icon: Ic.pin, title: [asStr(p['address']), asStr(p['landmark'])].where((x) => x.isNotEmpty).join(' · '), hint: 'Livraison'),
         if (asStr(p['readyAtLabel']).isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(R.md)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Plat prêt vers ${asStr(p['readyAtLabel'])}', style: font(size: 14, weight: FontWeight.w800, color: Colors.white)),
-              const SizedBox(height: 2),
-              Text("Trajet jusqu'au restaurant : environ ${asNum(p['travelMinutes']).toInt()} min", style: font(size: 13, color: Colors.white70)),
-              const SizedBox(height: 2),
-              Text(
-                asNum(p['departInMinutes']) > 0
-                    ? 'Pars vers ${asStr(p['departAtLabel'])} (dans ${asNum(p['departInMinutes']).toInt()} min) pour arriver pile à l\'heure'
-                    : 'Pars tout de suite pour arriver à temps',
-                style: font(size: 13, weight: FontWeight.w700, color: C.brand),
-              ),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white10)),
+            child: Row(children: [
+              const Icon(Ic.timer, size: 20, color: C.brand),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Plat prêt vers ${asStr(p['readyAtLabel'])} · trajet ${asNum(p['travelMinutes']).toInt()} min', style: font(size: 13.5, weight: FontWeight.w800, color: Colors.white)),
+                const SizedBox(height: 2),
+                Text(
+                  asNum(p['departInMinutes']) > 0
+                      ? 'Pars vers ${asStr(p['departAtLabel'])} (dans ${asNum(p['departInMinutes']).toInt()} min) pour arriver pile à l\'heure'
+                      : 'Pars tout de suite pour arriver à temps',
+                  style: font(size: 12.5, weight: FontWeight.w600, color: const Color(0xFFFFB27A)),
+                ),
+              ])),
             ]),
           ),
         ],
-        const SizedBox(height: 10),
-        Text('Tu gagnes ${fcfa(asNum(p['estimatedEarnings']))}', style: h2(Colors.white)),
         const SizedBox(height: 16),
         Row(children: [
           Expanded(
             child: OutlinedButton(
               onPressed: _busy ? null : () => _act('/drivers/orders/${p['orderId']}/decline', 'Course refusée'),
-              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white24), minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md))),
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white24), minimumSize: const Size.fromHeight(54), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md))),
               child: Text('Refuser', style: font(weight: FontWeight.w700, color: Colors.white)),
             ),
           ),
           const SizedBox(width: 10),
-          Expanded(
-            flex: 2,
-            child: FilledButton(
-              onPressed: _busy ? null : () => _act('/drivers/orders/${p['orderId']}/accept', 'Course acceptée'),
-              style: FilledButton.styleFrom(backgroundColor: C.brand, minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.md))),
-              child: Text('Accepter', style: font(weight: FontWeight.w800, color: Colors.white)),
-            ),
-          ),
+          Expanded(flex: 2, child: PrimaryButton(label: 'Accepter la course', icon: Ic.check, loading: _busy, onPressed: () => _act('/drivers/orders/${p['orderId']}/accept', 'Course acceptée'))),
         ]),
       ]),
     );
@@ -326,8 +359,9 @@ class _DriverHomeState extends State<DriverHome> with WidgetsBindingObserver {
       'on_the_way' => 'En route vers le client',
       _ => status,
     };
+    final step = picked ? 2 : status == 'ready' ? 1 : 0;
     return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(R.lg), border: Border.all(color: C.line)),
+      decoration: cardBox(radius: 24),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (pts.isNotEmpty)
@@ -353,6 +387,19 @@ class _DriverHomeState extends State<DriverHome> with WidgetsBindingObserver {
         Padding(
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              for (var i = 0; i < 3; i++) ...[
+                Expanded(child: Container(height: 5, decoration: BoxDecoration(color: i <= step ? C.brand : C.surface2, borderRadius: BorderRadius.circular(9)))),
+                if (i < 2) const SizedBox(width: 5),
+              ],
+            ]),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(child: Text('En cuisine', style: small(step >= 0 ? C.brandDark : C.muted))),
+              Expanded(child: Text('À récupérer', textAlign: TextAlign.center, style: small(step >= 1 ? C.brandDark : C.muted))),
+              Expanded(child: Text('Chez le client', textAlign: TextAlign.end, style: small(step >= 2 ? C.brandDark : C.muted))),
+            ]),
+            const SizedBox(height: 12),
             Text(label, style: h2()),
             const SizedBox(height: 12),
             _Line(icon: Ic.store, text: asStr(o['restaurantName'])),
@@ -402,50 +449,75 @@ class _DriverHomeState extends State<DriverHome> with WidgetsBindingObserver {
   }
 }
 
-class _OnlineCard extends StatelessWidget {
+/// Gros interrupteur en ligne / hors ligne, dans l'en-tête
+class _OnlineSwitch extends StatelessWidget {
   final bool online, busy, disabled;
   final String status;
   final VoidCallback onTap;
-  const _OnlineCard({required this.online, required this.busy, required this.status, required this.onTap, this.disabled = false});
+  const _OnlineSwitch({required this.online, required this.busy, required this.status, required this.onTap, this.disabled = false});
   @override
-  Widget build(BuildContext context) => AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: online ? C.success : C.card, borderRadius: BorderRadius.circular(R.lg), boxShadow: softShadow),
-        child: Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(online ? (status == 'busy' ? 'En course' : 'Tu es en ligne') : 'Hors ligne', style: h2(online ? Colors.white : C.ink)),
-            const SizedBox(height: 4),
-            Text(online ? 'Ta position est partagée, les courses arrivent ici.' : 'Passe en ligne pour recevoir des courses.', style: small(online ? Colors.white70 : C.muted)),
-          ])),
-          const SizedBox(width: 12),
-          busy
-              ? SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.4, color: online ? Colors.white : C.brand))
-              : Switch(
-                  value: online,
-                  onChanged: (disabled || status == 'busy') ? null : (_) => onTap(),
-                  activeThumbColor: Colors.white,
-                  activeTrackColor: Colors.white24,
-                ),
-        ]),
-      );
-}
-
-class _Tile extends StatelessWidget {
-  final String value, label;
-  const _Tile({required this.value, required this.label});
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: cardBox(radius: R.md),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(value, style: h3(), maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 2),
-            Text(label, style: small()),
+  Widget build(BuildContext context) {
+    final locked = disabled || status == 'busy';
+    return Material(
+      color: online ? Colors.white : C.brand,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: (busy || locked) ? null : onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Row(children: [
+            Container(
+              width: 40, height: 40,
+              decoration: BoxDecoration(color: online ? C.successSoft : Colors.white.withValues(alpha: 0.2), shape: BoxShape.circle),
+              child: busy
+                  ? Padding(padding: const EdgeInsets.all(11), child: CircularProgressIndicator(strokeWidth: 2.2, color: online ? C.success : Colors.white))
+                  : Icon(Ic.power, size: 20, color: online ? C.success : Colors.white),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                online ? (status == 'busy' ? 'En course' : 'Tu es en ligne') : 'Passer en ligne',
+                style: font(size: 16, weight: FontWeight.w800, color: online ? C.ink : Colors.white),
+              ),
+              Text(
+                online ? (status == 'busy' ? 'Termine la course pour te mettre hors ligne' : 'Touche pour passer hors ligne') : 'Ta position sera partagée pour recevoir des courses',
+                style: font(size: 12, weight: FontWeight.w500, color: online ? C.muted : Colors.white.withValues(alpha: 0.85)),
+              ),
+            ])),
+            if (online)
+              Container(width: 10, height: 10, decoration: BoxDecoration(color: C.success, shape: BoxShape.circle, boxShadow: [BoxShadow(color: C.success.withValues(alpha: 0.5), blurRadius: 8, spreadRadius: 2)])),
           ]),
         ),
-      );
+      ),
+    );
+  }
+}
+
+/// Étape d'un trajet (récupération puis livraison) dans la carte de course
+class _Step extends StatelessWidget {
+  final IconData icon;
+  final String title, hint;
+  final bool first;
+  const _Step({required this.icon, required this.title, required this.hint, this.first = false});
+  @override
+  Widget build(BuildContext context) => title.isEmpty
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 32, height: 32,
+              decoration: BoxDecoration(color: first ? Colors.white.withValues(alpha: 0.12) : C.brand.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, size: 16, color: first ? Colors.white : const Color(0xFFFFB27A)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(hint, style: font(size: 11.5, weight: FontWeight.w600, color: Colors.white54)),
+              Text(title, style: font(size: 14, weight: FontWeight.w700, color: Colors.white, height: 1.35)),
+            ])),
+          ]),
+        );
 }
 
 class _Line extends StatelessWidget {

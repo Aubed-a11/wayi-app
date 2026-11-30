@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../core/ui.dart';
 import '../espaces/account_sheet.dart';
 import '../espaces/delete_account.dart';
+import '../espaces/pro_ui.dart';
 
 /// Compte du restaurant : numeros d'encaissement Mobile Money, mot de passe, deconnexion
 class AccountTab extends StatefulWidget {
@@ -75,70 +76,92 @@ class _AccountTabState extends State<AccountTab> {
     final s = context.watch<Session>();
     final m = ((_dash?['merchant'] as Map?) ?? const {});
     final sub = ((m['subscriptionInfo'] as Map?) ?? const {});
-    return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 30), children: [
-        Text('Compte', style: h1()),
-        const SizedBox(height: 18),
-        Row(children: [
-          GestureDetector(
+    final name = asStr(m['restaurantName'], s.name);
+    return Container(
+      color: const Color(0xFFF6F7F9),
+      child: ListView(padding: EdgeInsets.zero, children: [
+        ProHero(
+          leading: GestureDetector(
             onTap: _logoBusy ? null : _changeLogo,
             child: Stack(children: [
-              RestoLogo(url: m['restaurantLogo'] as String?, name: asStr(m['restaurantName'], s.name), size: 64),
+              Container(
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)),
+                child: RestoLogo(url: m['restaurantLogo'] as String?, name: name, size: 64),
+              ),
               Positioned(
                 right: 0, bottom: 0,
                 child: Container(
-                  width: 24, height: 24,
-                  decoration: BoxDecoration(color: C.brand, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                  width: 26, height: 26,
+                  decoration: BoxDecoration(color: C.ink, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
                   child: _logoBusy
-                      ? const Padding(padding: EdgeInsets.all(4), child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Ic.camera, size: 12, color: Colors.white),
+                      ? const Padding(padding: EdgeInsets.all(5), child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Ic.camera, size: 13, color: Colors.white),
                 ),
               ),
             ]),
           ),
-          const SizedBox(width: 14),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(asStr(m['restaurantName'], s.name), style: h2()),
-            Text('${s.name} · offre ${asStr(sub['label'], 'gratuite').toLowerCase()}', style: small()),
-            const SizedBox(height: 4),
-            GestureDetector(
-              onTap: _logoBusy ? null : _changeLogo,
-              child: Text(m['restaurantLogo'] == null ? 'Ajouter le logo du restaurant' : 'Changer le logo', style: font(size: 13, weight: FontWeight.w700, color: C.brand)),
+          overline: 'Espace restaurant',
+          title: name,
+          subtitle: '${s.name} · ${sub['label'] != null ? 'abonnement ${asStr(sub['label'])}' : 'offre gratuite'}',
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (m['restaurantLogo'] == null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Material(
+                  color: C.brandSoft,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: _logoBusy ? null : _changeLogo,
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(children: [
+                        const Icon(Ic.image, color: C.brand),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text('Ajoute le logo de ton restaurant pour ton espace et tes reçus.', style: font(size: 13.5, weight: FontWeight.w600, color: C.brandDark))),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: cardBox(radius: 22),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Container(width: 40, height: 40, decoration: BoxDecoration(color: C.successSoft, borderRadius: BorderRadius.circular(12)), child: const Icon(Ic.wallet, size: 19, color: C.success)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text('Où tes clients te paient', style: font(size: 16, weight: FontWeight.w800))),
+                ]),
+                const SizedBox(height: 8),
+                Text("Les numéros Mobile Money qui reçoivent l'argent des commandes. Tu confirmes ensuite la réception dans Commandes. Sans numéro, c'est WAYI qui encaisse.", style: small()),
+                const SizedBox(height: 14),
+                Field(label: 'Numéro MTN MoMo', icon: Ic.phone, controller: _mtn, hint: 'Ex : 01 42 43 63 87', keyboard: TextInputType.phone),
+                const SizedBox(height: 12),
+                Field(label: 'Numéro Moov Money', icon: Ic.phone, controller: _moov, hint: 'Ex : 01 94 80 55 22', keyboard: TextInputType.phone),
+                const SizedBox(height: 14),
+                PrimaryButton(label: 'Enregistrer mes numéros', loading: _saving, onPressed: _savePayout),
+              ]),
             ),
-          ])),
-        ]),
-        const SizedBox(height: 28),
-        Text('Où tes clients te paient', style: h3()),
-        const SizedBox(height: 6),
-        Text("Les numéros Mobile Money qui reçoivent l'argent des commandes. Tu confirmes ensuite la réception dans Commandes. Sans numéro, c'est WAYI qui encaisse.", style: small()),
-        const SizedBox(height: 14),
-        Field(label: 'Numéro MTN MoMo', icon: Ic.phone, controller: _mtn, hint: 'Ex : 01 42 43 63 87', keyboard: TextInputType.phone),
-        const SizedBox(height: 12),
-        Field(label: 'Numéro Moov Money', icon: Ic.phone, controller: _moov, hint: 'Ex : 01 94 80 55 22', keyboard: TextInputType.phone),
-        const SizedBox(height: 14),
-        PrimaryButton(label: 'Enregistrer mes numéros', loading: _saving, onPressed: _savePayout),
-        const SizedBox(height: 28),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Ic.lock, color: C.ink2),
-          title: Text('Changer mon mot de passe', style: font(size: 15, weight: FontWeight.w600)),
-          
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen(path: '/merchants/me/password'))),
+            const SizedBox(height: 14),
+            Container(
+              decoration: cardBox(radius: 22),
+              clipBehavior: Clip.antiAlias,
+              child: Column(children: [
+                ProTile(icon: Ic.lock, label: 'Changer mon mot de passe', tone: const Color(0xFF3B82F6), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen(path: '/merchants/me/password')))),
+                const Divider(height: 1, indent: 66),
+                ProTile(icon: Ic.logout, label: 'Se déconnecter', danger: true, onTap: () => s.logout()),
+                const Divider(height: 1, indent: 66),
+                ProTile(icon: Ic.trash, label: 'Supprimer mon compte', hint: 'Définitif, après confirmation', danger: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DeleteAccountScreen()))),
+              ]),
+            ),
+            const SizedBox(height: 22),
+            Center(child: Text('WAYI Pro', style: small())),
+          ]),
         ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Ic.logout, color: C.danger),
-          title: Text('Se déconnecter', style: font(size: 15, weight: FontWeight.w600, color: C.danger)),
-          onTap: () => s.logout(),
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Ic.trash, color: C.danger),
-          title: Text('Supprimer mon compte', style: font(size: 15, weight: FontWeight.w600, color: C.danger)),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DeleteAccountScreen())),
-        ),
-        const SizedBox(height: 20),
-        Center(child: Column(children: [Text('WAYI Pro', style: small())])),
       ]),
     );
   }

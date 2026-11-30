@@ -40,6 +40,48 @@ if (admin) {
 }
 console.log('comptes :', { client: !!client, merchant: !!merchant, driver: !!driver });
 
+// Donnees de demonstration pour les espaces restaurant et livreur : plats, commandes, course en cours
+try {
+  if (merchant && client && driver) {
+    const pic = async (q) => {
+      try {
+        const r = await (await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=3`)).json();
+        return r.results?.[0]?.url || null;
+      } catch { return null; }
+    };
+    const plats = [
+      { name: 'Poulet braisé, alloco', price: 3500, period: 'dejeuner', category: 'grillades', q: 'grilled chicken plantain', desc: 'Poulet mariné au feu de bois, alloco croustillant.' },
+      { name: 'Riz au gras', price: 2000, period: 'dejeuner', category: 'plats_locaux', q: 'jollof rice', desc: 'Riz cuit dans une sauce tomate épicée.' },
+      { name: 'Amiwo au poulet', price: 2500, period: 'diner', category: 'plats_locaux', q: 'african cornmeal dish', desc: 'Pâte rouge de maïs, poulet en sauce.' },
+      { name: 'Salade de fruits frais', price: 1500, period: 'gouter', category: 'healthy', q: 'fruit salad bowl', desc: 'Ananas, mangue, papaye de saison.' },
+      { name: 'Jus de bissap', price: 800, period: 'gouter', category: 'boissons', q: 'hibiscus drink', desc: 'Fleurs d\'hibiscus, menthe et gingembre.' },
+    ];
+    const ids = [];
+    for (const d of plats) {
+      const r = await post('/merchants/dishes', { ...d, q: undefined, image: await pic(d.q) }, merchant.token);
+      if (r.dish) ids.push(r.dish.id);
+    }
+    await post('/drivers/status', { status: 'available', lat: 6.3605, lng: 2.3901 }, driver.token, 'PUT');
+    const order = async (items, landmark) => {
+      const r = await post('/orders', { items, address: 'Fidjrossè, Cotonou', paymentMethod: 'cash', lat: 6.3551, lng: 2.3614, landmark }, client.token);
+      return (r.orders || [r.order]).filter(Boolean)[0];
+    };
+    const o1 = await order([{ dishId: ids[0], qty: 2 }, { dishId: ids[4], qty: 2 }], 'Face à la pharmacie Les Cocotiers');
+    const o2 = await order([{ dishId: ids[1], qty: 1 }, { dishId: ids[3], qty: 1 }], 'Portail vert après le carrefour');
+    await order([{ dishId: ids[2], qty: 3 }], 'Immeuble bleu, 2e étage');
+    if (o1) {
+      await post(`/merchants/orders/${o1.id}/status`, { status: 'preparing' }, merchant.token, 'PUT');
+      for (let i = 0; i < 10; i++) {
+        const dash = await (await fetch(API + '/drivers/dashboard', { headers: { authorization: `Bearer ${driver.token}` } })).json().catch(() => ({}));
+        if (dash.incomingPing?.orderId) { await post(`/drivers/orders/${dash.incomingPing.orderId}/accept`, {}, driver.token, 'PUT'); break; }
+        await sleep(2000);
+      }
+    }
+    if (o2) await post(`/merchants/orders/${o2.id}/status`, { status: 'preparing' }, merchant.token, 'PUT');
+    console.log('  donnees pro :', ids.length, 'plats', !!o1, !!o2);
+  }
+} catch (e) { console.log('  donnees pro :', e.message); }
+
 const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
 const W = 390, H = 844;
 async function open(session) {
