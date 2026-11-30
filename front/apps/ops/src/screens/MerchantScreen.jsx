@@ -1,8 +1,8 @@
-import { X } from 'lucide-react';
+import { X, Bell, Flame, Coins, UtensilsCrossed, Eye, TrendingUp, Star, Camera, RefreshCw, Receipt, Clock, MapPin, Check, Bike, Phone, Navigation, Plus, Trash2, Pencil, Wallet, ShoppingBag, Trophy, ImagePlus, Lock, LogOut, Store } from 'lucide-react';
+import './merchant.css';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { StatusBar, Spinner } from '../components/UI';
-import { DynamicIcon } from '../components/DynamicIcon';
 import { merchantAPI } from '../api';
 import DriverTracking from '../components/DriverTracking';
 import { notifyPhone, askNotificationPermission } from '../lib/native';
@@ -24,7 +24,13 @@ const CATEGORIES = [
 export default function MerchantScreen() {
   const [trackingId, setTrackingId] = useState(null);
   const { state, dispatch, navigate } = useApp();
-  const [tab, setTab] = useState('dashboard');
+  const [tab, setTab] = useState('orders');
+  const [orderFilter, setOrderFilter] = useState('');
+  const [dishModal, setDishModal] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const photoInput = useRef(null);
+  const logoInput = useRef(null);
   const [loading, setLoading] = useState(true);
   const [dashboard, setDashboard] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -211,11 +217,42 @@ export default function MerchantScreen() {
       setMaxDishes(data.maxDishes);
       setWeeklyDishes(data.weeklyDishes || null);
       cancelEditDish();
+      return true;
     } catch (err) {
       setDishFormError(err.response?.data?.error || "Impossible d'enregistrer ce plat.");
+      return false;
     } finally {
       setSavingDish(false);
     }
+  };
+
+  // Photo réduite dans le navigateur (connexions lentes) puis envoyée
+  const toBase64 = (file, max) => new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.84).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible')); };
+    img.src = url;
+  });
+  const uploadDishPhoto = async (file) => {
+    if (!file) return;
+    setPhotoBusy(true); setDishFormError('');
+    try { const { data } = await merchantAPI.dishPhoto(await toBase64(file, 1280), 'jpg'); setDishForm(x => ({ ...x, image: data.url })); }
+    catch (err) { setDishFormError(err.response?.data?.error || "La photo n'a pas pu être envoyée."); }
+    finally { setPhotoBusy(false); }
+  };
+  const uploadLogo = async (file) => {
+    if (!file) return;
+    setLogoBusy(true); setActionError('');
+    try { await merchantAPI.logo(await toBase64(file, 600), 'jpg'); await loadAll(); }
+    catch (err) { setActionError(err.response?.data?.error || "Le logo n'a pas pu être envoyé."); }
+    finally { setLogoBusy(false); }
   };
 
   const removeDish = async (id) => {
@@ -260,384 +297,324 @@ export default function MerchantScreen() {
   }
 
   const m = dashboard.merchant;
-  const pendingOrders = orders.filter(o => ['pending', 'preparing', 'ready'].includes(o.status));
+  const money = (n) => `${Number(n || 0).toLocaleString('fr-FR').replace(/[  ]/g, ' ')} FCFA`;
+  const todo = orders.filter(o => o.status === 'pending');
+  const cooking = orders.filter(o => ['confirmed', 'preparing'].includes(o.status));
+  const out = orders.filter(o => ['ready', 'on_the_way'].includes(o.status));
+  const done = orders.filter(o => ['delivered', 'cancelled'].includes(o.status)).slice(0, 20);
+  const f = orderFilter || (todo.length ? 'todo' : cooking.length ? 'cooking' : out.length ? 'out' : 'todo');
+  const shown = { todo, cooking, out, done }[f];
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon après-midi' : 'Bonsoir';
+  const online = weeklyDishes ? myDishes.filter(x => x.onlineThisWeek).length : myDishes.length;
+  const avgPrice = myDishes.length ? Math.round(myDishes.reduce((a, x) => a + Number(x.price || 0), 0) / myDishes.length) : 0;
+  const top = analytics?.dishEarnings || [];
+  const best = Math.max(1, ...top.map(x => x.revenue || 0));
+  const TONE = { pending: 'orange', confirmed: 'amber', preparing: 'amber', ready: 'green', on_the_way: 'green', delivered: 'gray', cancelled: 'red' };
+  const LABEL = { pending: 'Nouvelle', confirmed: 'Confirmée', preparing: 'En cuisine', ready: 'Prête', on_the_way: 'En livraison', delivered: 'Livrée', cancelled: 'Refusée' };
+  const initialsOf = (n) => (n || 'C').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+  const openDishForm = (dish) => { if (dish) startEditDish(dish); else cancelEditDish(); setDishModal(true); };
+
+  const hero = {
+    orders: { over: greeting, title: m?.restaurantName, sub: todo.length ? `${todo.length} commande${todo.length > 1 ? 's' : ''} à accepter maintenant` : 'Aucune commande en attente. Les nouvelles arrivent avec une alerte.',
+      stats: [['À accepter', todo.length, Bell, todo.length > 0], ['En cuisine', cooking.length, Flame], ["Aujourd'hui", money(dashboard.stats.todayRevenue), Coins]] },
+    menu: { over: 'Ma carte', title: 'Mon menu', sub: maxDishes ? `Jusqu'à ${maxDishes} plats avec ton abonnement` : 'Tes plats, tels que les clients les voient',
+      stats: [['Plats', `${myDishes.length}${maxDishes ? `/${maxDishes}` : ''}`, UtensilsCrossed], [weeklyDishes ? 'Cette semaine' : 'En ligne', online, Eye, true], ['Prix moyen', avgPrice ? money(avgPrice) : '-', Coins]] },
+    stats: { over: "Chiffre d'affaires du jour", title: money(dashboard.stats.todayRevenue), sub: `${dashboard.stats.todayOrders} commande${dashboard.stats.todayOrders > 1 ? 's' : ''} aujourd'hui`,
+      stats: [['Ce mois', money(dashboard.stats.monthlyRevenue), TrendingUp], [dashboard.stats.reviewCount ? `${dashboard.stats.reviewCount} avis` : "Pas encore d'avis", dashboard.stats.reviewCount ? `${Number(dashboard.stats.rating).toFixed(1)}/5` : 'Nouveau', Star, true]] },
+    account: { over: 'Espace restaurant', title: m?.restaurantName, sub: `${m?.name || ''} · ${m?.subscriptionInfo?.label ? `abonnement ${m.subscriptionInfo.label}` : 'offre gratuite'}`, stats: [] },
+  }[tab];
 
   return (
-    <div className="screen" style={{ flexDirection: 'column' }}>
-      {/* Header */}
-      <div style={{ background: 'var(--emerald-dark)', flexShrink: 0 }}>
-        <StatusBar light />
-        <div style={{ padding: '0 20px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
-          {m?.restaurantLogo
-            ? <div style={{ width: 40, height: 40, borderRadius: 'var(--r-md)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: '#fff' }}>
-                <img src={m.restaurantLogo} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} onError={e => { e.target.style.display = 'none'; }} />
+    <div className="screen mr">
+      <div className="mr-scroll">
+        <header className="mr-hero">
+          <StatusBar light />
+          <div className="mr-wrap">
+            <div className="mr-hero-top">
+              {(tab === 'orders' || tab === 'account') && (
+                <button className="mr-logo" onClick={tab === 'account' ? () => logoInput.current?.click() : undefined} aria-label={tab === 'account' ? 'Changer le logo' : undefined}>
+                  {m?.restaurantLogo ? <img src={m.restaurantLogo} alt="" /> : <span>{initialsOf(m?.restaurantName)}</span>}
+                  {tab === 'account' && <i>{logoBusy ? <Spinner size={12} color="#fff" /> : <Camera size={13} aria-hidden="true" />}</i>}
+                </button>
+              )}
+              <div className="mr-hero-id">
+                <small>{hero.over}</small>
+                <b>{hero.title}</b>
+                <span>{hero.sub}</span>
               </div>
-            : <DynamicIcon name={m?.restaurantIcon} size={32} color="#fff" />}
-          <div style={{ flex: 1 }}>
-            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 17, color: '#fff' }}>{m?.restaurantName}</div>
-            <div style={{ color: 'rgba(255,255,255,0.65)', fontSize: 12 }}>
-              Abonnement {m?.subscriptionInfo?.label} - {dashboard.stats.rating}
+              <button className="mr-round" onClick={() => { setLoading(false); loadAll(); }} aria-label="Actualiser"><RefreshCw size={19} aria-hidden="true" /></button>
             </div>
-          </div>
-          <button onClick={logout} title="Déconnexion" style={{ background: 'rgba(255,255,255,0.15)', border: 'none', borderRadius: '50%', width: 32, height: 32, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700 }}>Quitter</button>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div style={{ background: 'var(--white)', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-        <div style={{ display: 'flex', padding: '0 20px' }}>
-          {[['dashboard', 'Dashboard'], ['orders', 'Commandes'], ['menu', 'Mon menu'], ['analytics', 'Analytiques'], ['plans', 'Abonnement']].map(([k, label]) => (
-            <button key={k} onClick={() => setTab(k)} style={{
-              flex: 1, padding: '12px 0', border: 'none', background: 'none',
-              borderBottom: tab === k ? '3px solid var(--emerald)' : '3px solid transparent',
-              color: tab === k ? 'var(--emerald)' : 'var(--gray)',
-              fontWeight: tab === k ? 800 : 600, fontSize: 10, cursor: 'pointer', fontFamily: 'var(--font-body)',
-            }}><span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>{label}</span></button>
-          ))}
-        </div>
-      </div>
-
-      <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px', paddingBottom: 20 }}>
-
-        {tab === 'dashboard' && (
-          <>
-            <div style={{ background: 'var(--white)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 14, marginBottom: 16 }}>
-              <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>Où tes clients te paient</div>
-              <div style={{ fontSize: 12, color: 'var(--gray)', marginBottom: 10, lineHeight: 1.45 }}>
-                {payoutMode === 'kkiapay'
-                  ? "Entre les numéros Mobile Money sur lesquels WAYI te reverse tes ventes. Les clients paient en ligne : tu ne prépares une commande que lorsqu'elle est marquée « Payée »."
-                  : "Entre les numéros Mobile Money sur lesquels tu encaisses. Le client envoie l'argent directement sur ton numéro, puis tu confirmes la réception dans « Commandes ». Si tu n'en mets pas, c'est WAYI qui encaisse."}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <input type="tel" placeholder="Numéro MTN MoMo (ex : 01 42 43 63 87)" value={payout.momoMtn} onChange={e => setPayout(p => ({ ...p, momoMtn: e.target.value }))} />
-                <input type="tel" placeholder="Numéro Moov Money (ex : 01 94 80 50 26)" value={payout.momoMoov} onChange={e => setPayout(p => ({ ...p, momoMoov: e.target.value }))} />
-              </div>
-              {payoutMsg.text && <div style={{ fontSize: 12, fontWeight: 600, marginTop: 8, color: payoutMsg.type === 'ok' ? 'var(--emerald-dark)' : 'var(--danger)' }}>{payoutMsg.text}</div>}
-              <button className="btn btn-primary" onClick={savePayout} disabled={payoutSaving} style={{ marginTop: 10, width: '100%' }}>{payoutSaving ? 'Enregistrement...' : 'Enregistrer mes numéros'}</button>
-            </div>
-            <div className="stats-grid" style={{ marginBottom: 20 }}>
-              {[
-                { val: dashboard.stats.todayOrders, label: "Commandes aujourd'hui", color: 'var(--emerald-light)', tc: 'var(--emerald-dark)' },
-                { val: `${(dashboard.stats.todayRevenue / 1000).toFixed(0)}k F`, label: "CA aujourd'hui (net)", color: '#F7ECE3', tc: '#c45012' },
-                { val: dashboard.stats.monthlyOrders, label: 'Commandes ce mois', color: 'var(--emerald-light)', tc: 'var(--emerald-dark)' },
-                { val: `${(dashboard.stats.monthlyRevenue / 1000000).toFixed(1)}M F`, label: 'CA mensuel (net)', color: '#F7ECE3', tc: '#c45012' },
-              ].map(s => (
-                <div key={s.label} style={{ background: s.color, borderRadius: 'var(--r-lg)', padding: '16px 14px', boxShadow: 'var(--shadow-sm)' }}>
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 20, color: s.tc }}>{s.val}</div>
-                  <div style={{ fontSize: 10, color: 'var(--gray)', marginTop: 4, lineHeight: 1.3 }}>{s.label}</div>
-                </div>
-              ))}
-            </div>
-
-            <div style={{ background: 'var(--white)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '14px', marginBottom: 16 }}>
-              <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>{m?.subscriptionInfo?.badge && <DynamicIcon name={m.subscriptionInfo.badge} size={15} />} Positionnement {m?.subscriptionInfo?.label}</div>
-              <div style={{ fontSize: 13, color: 'var(--gray)', lineHeight: 1.5 }}>{dashboard.message}</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
-                <div style={{ flex: 1, background: 'var(--border)', borderRadius: 'var(--r-full)', height: 8 }}>
-                  <div style={{ background: 'var(--grad-brand)', width: `${dashboard.priorityScore}%`, height: '100%', borderRadius: 'var(--r-full)' }} />
-                </div>
-                <span style={{ fontWeight: 800, color: 'var(--emerald)', fontSize: 14 }}>{dashboard.priorityScore}/100</span>
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--gray)', marginTop: 6 }}>Commission Wayi : {(dashboard.commissionRate * 100).toFixed(0)}% par commande</div>
-            </div>
-
-            {pendingOrders.length > 0 && (
-              <div style={{ background: '#F7ECE3', border: '1px solid #ffd0b8', borderRadius: 'var(--r-lg)', padding: '12px 14px' }}>
-                <div style={{ fontWeight: 800, fontSize: 13, color: '#c45012', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}> {pendingOrders.length} commande{pendingOrders.length > 1 ? 's' : ''} en attente</div>
-                <div style={{ fontSize: 12, color: 'var(--gray)' }}>Confirme vite pour maintenir ton taux de satisfaction élevé !</div>
-              </div>
-            )}
-          </>
-        )}
-
-        {tab === 'orders' && (
-          <>
-            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 16, marginBottom: 14 }}>
-              Commandes ({orders.length})
-            </div>
-            {actionError && (
-              <div style={{ background: '#fde8e6', border: '1px solid #f5c0bb', borderRadius: 'var(--r-sm)', padding: '10px 14px', color: 'var(--danger)', fontSize: 13, fontWeight: 600, marginBottom: 12 }}>
-                {actionError}
-              </div>
-            )}
-            {orders.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--gray)', fontSize: 13 }}>Aucune commande pour le moment</div>
-            ) : orders.map(order => (
-              <div key={order.id} style={{
-                background: 'var(--white)',
-                border: `2px solid ${order.status === 'ready' ? 'var(--emerald)' : order.status === 'preparing' ? 'var(--sun)' : order.status === 'pending' ? '#c45012' : 'var(--border)'}`,
-                borderRadius: 'var(--r-lg)', padding: '14px', marginBottom: 12,
-                boxShadow: order.status === 'ready' || order.status === 'pending' ? '0 4px 16px rgba(242, 105, 13, 0.12)' : 'none',
-                transition: 'border-color 0.3s ease, box-shadow 0.3s ease',
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <span style={{ fontWeight: 800, fontSize: 14 }}>{order.id}</span>
-                  <span style={{ fontSize: 11, color: 'var(--gray)' }}>{new Date(order.createdAt).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}</span>
-                </div>
-                <div style={{ marginBottom: 8 }}>
-                  {(order.items || []).map((item, i) => (
-                    <div key={i} style={{ fontSize: 13, color: 'var(--ink)' }}>{item.name} x{item.qty}</div>
-                  ))}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--gray)', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 4 }}> {order.address}</div>
-                {order.paymentProvider === 'kkiapay' && (
-                  <div style={{ background: order.paymentStatus === 'paid' ? '#e8f6ee' : '#fff8e8', border: '1px solid var(--border)', borderRadius: 'var(--r-sm)', padding: '8px 10px', marginBottom: 10, fontSize: 12, fontWeight: 700 }}>
-                    {order.paymentStatus === 'paid' ? 'Payée en ligne : tu peux préparer.' : 'En attente du paiement du client : ne prépare pas encore.'}
-                  </div>
-                )}
-                {order.paymentProvider === 'manual' && (
-                  <div style={{ background: order.paymentStatus === 'paid' ? '#e8f6ee' : '#fff8e8', border: '1px solid var(--border)', borderRadius: 'var(--r-sm)', padding: '8px 10px', marginBottom: 10, fontSize: 12 }}>
-                    <div style={{ fontWeight: 700 }}>
-                      {order.paymentMethod === 'moov' ? 'Moov Money' : 'MTN MoMo'} : {order.paymentStatus === 'paid' ? 'paiement confirmé' : order.paymentStatus === 'rejected' ? 'paiement rejeté' : order.paymentStatus === 'claimed' ? 'le client dit avoir payé' : 'en attente du paiement du client'}
-                    </div>
-                    {order.paymentPayee === 'restaurant' ? (
-                      <div style={{ color: 'var(--gray)', marginTop: 2 }}>
-                        Montant à recevoir sur ton {order.paymentTo} : <b>{order.total?.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')} FCFA</b>
-                        {order.paymentFromPhone ? ` · depuis ${order.paymentFromPhone}` : ''}
-                        {order.paymentClaim?.reference ? ` · réf. ${order.paymentClaim.reference}` : ''}
-                      </div>
-                    ) : (
-                      <div style={{ color: 'var(--gray)', marginTop: 2 }}>Le client paie WAYI : WAYI te préviendra dès que le paiement est confirmé.</div>
-                    )}
-                    {order.paymentPayee === 'restaurant' && ['awaiting_payment', 'claimed'].includes(order.paymentStatus) && (
-                      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                        <button className="btn btn-primary" disabled={payBusyId === order.id} onClick={() => decidePayment(order.id, 'confirm')} style={{ flex: 1, padding: '8px 10px', fontSize: 12 }}>J'ai reçu l'argent</button>
-                        <button className="btn" disabled={payBusyId === order.id} onClick={() => decidePayment(order.id, 'reject')} style={{ padding: '8px 10px', fontSize: 12 }}>Pas reçu</button>
-                      </div>
-                    )}
-                  </div>
-                )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                  <span style={{ fontWeight: 900, color: 'var(--emerald)', fontSize: 16 }}>{order.total?.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')} FCFA</span>
-
-                  {order.status === 'pending' ? (
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button onClick={() => rejectOrder(order.id)} disabled={decidingId === order.id}
-                        style={{ background: '#fde8e6', color: 'var(--danger)', border: 'none', borderRadius: 'var(--r-md)', padding: '9px 14px', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'var(--font-body)' }}>
-                        Rejeter
-                      </button>
-                      <button onClick={() => acceptOrder(order.id)} disabled={decidingId === order.id || ['awaiting_payment', 'claimed', 'rejected'].includes(order.paymentStatus)}
-                        style={{ background: 'var(--grad-brand)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', padding: '9px 16px', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'var(--font-body)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                        {decidingId === order.id ? <Spinner size={13} color="#fff" /> : 'Accepter'}
-                      </button>
-                    </div>
-                  ) : order.status === 'preparing' ? (
-                    <button onClick={() => markReady(order.id)} disabled={readyLoadingId === order.id}
-                      style={{ background: 'var(--grad-sun)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', padding: '9px 16px', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'var(--font-body)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {readyLoadingId === order.id ? <Spinner size={13} color="#fff" /> : 'Marquer prêt'}
-                    </button>
-                  ) : order.status === 'ready' ? (
-                    order.driver ? (
-                      <span className="badge" style={{ background: 'var(--grad-brand)', color: '#fff', fontSize: 11, padding: '6px 12px' }}>
-                        {order.driver.name} arrive
-                      </span>
-                    ) : (
-                      <button onClick={() => openDriverPicker(order.id)}
-                        style={{ background: 'var(--grad-brand)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', padding: '9px 16px', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'var(--font-body)' }}>
-                        Choisir un livreur
-                      </button>
-                    )
-                  ) : (
-                    <span className="badge badge-emerald" style={{ fontSize: 11 }}>{({ cancelled: 'Rejetée', delivered: 'Livrée', confirmed: 'Confirmée', on_the_way: 'En livraison' })[order.status] || order.status}</span>
-                  )}
-                </div>
-                {order.driver && ['confirmed', 'preparing', 'ready', 'on_the_way'].includes(order.status) && (
-                  <button onClick={() => setTrackingId(order.id)}
-                    style={{ marginTop: 10, width: '100%', background: 'var(--white)', color: 'var(--ink)', border: '1.5px solid var(--border)', borderRadius: 999, padding: '9px 14px', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'var(--font-body)' }}>
-                    Suivre {order.driver.name} sur la carte
-                  </button>
-                )}
-              </div>
-            ))}
-          </>
-        )}
-
-        {tab === 'menu' && (
-          <>
-            <div style={{ background: 'var(--white)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 16, marginBottom: 16 }}>
-              <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 12 }}>
-                {editingDishId ? 'Modifier le plat' : 'Ajouter un plat'}
-                {maxDishes && <span style={{ fontWeight: 400, color: 'var(--gray)', fontSize: 12 }}> - {myDishes.length}/{maxDishes} plats</span>}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <select value={dishForm.period} onChange={e => setDishForm(f => ({ ...f, period: e.target.value }))} style={{ flex: 1 }}>
-                    {PERIODS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-                  </select>
-                  <select value={dishForm.category} onChange={e => setDishForm(f => ({ ...f, category: e.target.value }))} style={{ flex: 1 }}>
-                    {CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
-                  </select>
-                </div>
-                <input placeholder="Nom du plat" value={dishForm.name} onChange={e => setDishForm(f => ({ ...f, name: e.target.value }))} />
-                <input placeholder="Prix (FCFA)" type="number" value={dishForm.price} onChange={e => setDishForm(f => ({ ...f, price: e.target.value }))} />
-                <input placeholder="Description (optionnel)" value={dishForm.desc} onChange={e => setDishForm(f => ({ ...f, desc: e.target.value }))} />
-                <input placeholder="URL de la photo (optionnel)" value={dishForm.image} onChange={e => setDishForm(f => ({ ...f, image: e.target.value }))} />
-                <textarea rows={3} placeholder="Caractéristiques : ce qu'est le plat (ingrédients, taille, cuisson...). Une ligne par élément." value={dishForm.characteristics} onChange={e => setDishForm(f => ({ ...f, characteristics: e.target.value }))} />
-                <textarea rows={3} placeholder="Avantages : en quoi ce plat se distingue (fraîcheur, rapidité, fait maison...)." value={dishForm.advantages} onChange={e => setDishForm(f => ({ ...f, advantages: e.target.value }))} />
-                <textarea rows={3} placeholder="Bénéfices : ce que le client en retire (se régaler, repas complet, gain de temps...)." value={dishForm.benefits} onChange={e => setDishForm(f => ({ ...f, benefits: e.target.value }))} />
-
-                {dishFormError && <div style={{ color: 'var(--danger)', fontSize: 12, fontWeight: 600 }}>{dishFormError}</div>}
-
-                <div style={{ display: 'flex', gap: 8 }}>
-                  {editingDishId && (
-                    <button onClick={cancelEditDish} style={{ flex: 1, background: 'var(--cream)', border: 'none', borderRadius: 'var(--r-md)', padding: 12, fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'var(--font-body)' }}>
-                      Annuler
-                    </button>
-                  )}
-                  <button onClick={submitDish} disabled={savingDish} className="btn btn-primary" style={{ flex: 2, padding: 12, fontSize: 13 }}>
-                    {savingDish ? <Spinner size={16} color="#fff" /> : editingDishId ? 'Enregistrer' : 'Ajouter au menu'}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 15, marginBottom: 10 }}>Mon menu ({myDishes.length})</div>
-            {weeklyDishes && (
-              <div style={{ background: '#FFF4EB', border: '1px solid #F7D9C2', borderRadius: 'var(--r-md)', padding: '10px 12px', marginBottom: 12, fontSize: 13, color: '#7A2A18', lineHeight: 1.5 }}>
-                Tes clients voient <b>{weeklyDishes} plats par semaine</b>. Chaque lundi à minuit, ils passent automatiquement aux {weeklyDishes} plats suivants de ta carte.
-              </div>
-            )}
-            {myDishes.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--gray)', fontSize: 13 }}>Aucun plat pour le moment - ajoute ton premier plat ci-dessus.</div>
-            ) : (
-              <div className="cards-grid">
-                {myDishes.map(dish => (
-                  <div key={dish.id} style={{ background: 'var(--white)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 12 }}>
-                    {weeklyDishes && (
-                      <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6, color: dish.onlineThisWeek ? '#1E7D4B' : dish.onlineNextWeek ? '#A8321F' : 'var(--gray)' }}>
-                        {dish.onlineThisWeek ? 'En ligne cette semaine' : dish.onlineNextWeek ? 'En ligne la semaine prochaine' : 'Plus tard dans la rotation'}
-                      </div>
-                    )}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                      <span style={{ fontWeight: 700, fontSize: 13 }}>{dish.name}</span>
-                      <span style={{ fontWeight: 800, color: 'var(--emerald)', fontSize: 13 }}>{dish.price?.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')} F</span>
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--gray)', marginBottom: 8 }}>
-                      {PERIODS.find(p => p.id === dish.period)?.label} - {CATEGORIES.find(c => c.id === dish.category)?.label}
-                    </div>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button onClick={() => startEditDish(dish)} style={{ flex: 1, background: 'var(--cream)', border: 'none', borderRadius: 'var(--r-sm)', padding: '6px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--font-body)' }}>Modifier</button>
-                      <button onClick={() => removeDish(dish.id)} style={{ flex: 1, background: '#fde8e6', color: 'var(--danger)', border: 'none', borderRadius: 'var(--r-sm)', padding: '6px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--font-body)' }}>Supprimer</button>
-                    </div>
-                  </div>
+            {hero.stats.length > 0 && (
+              <div className="mr-hero-stats" style={{ gridTemplateColumns: `repeat(${hero.stats.length}, 1fr)` }}>
+                {hero.stats.map(([label, val, Icon, hl]) => (
+                  <div key={label} className={hl ? 'hl' : ''}><small><Icon size={14} aria-hidden="true" /> {label}</small><b>{val}</b></div>
                 ))}
               </div>
             )}
-          </>
-        )}
+          </div>
+          <input ref={logoInput} type="file" accept="image/*" hidden onChange={e => { uploadLogo(e.target.files?.[0]); e.target.value = ''; }} />
+        </header>
 
-        {tab === 'analytics' && analytics && (
-          <>
-            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 16, marginBottom: 14 }}>Gains par plat</div>
-            {(analytics.dishEarnings || []).length === 0 ? (
-              <div style={{ color: 'var(--gray)', fontSize: 13, marginBottom: 16 }}>Pas encore assez de données.</div>
-            ) : analytics.dishEarnings.map((p, i) => (
-              <div key={p.name} style={{ background: 'var(--white)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '12px 14px', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 12 }}>
-                <DynamicIcon name={p.icon} size={22} />
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 700, fontSize: 13 }}>{p.name}</div>
-                  <div style={{ fontSize: 11, color: 'var(--gray)' }}>{p.qty} vendu{p.qty > 1 ? 's' : ''} - net {p.net.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')} F</div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontWeight: 800, fontSize: 13, color: 'var(--emerald)' }}>{p.revenue.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')} F</div>
-                  <span className="badge badge-emerald" style={{ fontSize: 9 }}>#{i + 1}</span>
-                </div>
+        <div className="mr-wrap mr-body">
+          {actionError && <div className="mr-note warn">{actionError}</div>}
+
+          {tab === 'orders' && (
+            <>
+              <div className="mr-filters">
+                {[['todo', 'À accepter', todo.length, 'orange'], ['cooking', 'En cuisine', cooking.length, 'amber'], ['out', 'En route', out.length, 'green'], ['done', 'Terminées', 0, 'gray']].map(([k, label, n, tone]) => (
+                  <button key={k} className={f === k ? 'on' : ''} onClick={() => setOrderFilter(k)}><i className={`dot ${tone}`} />{label}{n > 0 && <em>{n}</em>}</button>
+                ))}
               </div>
-            ))}
-            <div style={{ background: 'var(--white)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '14px', marginTop: 16 }}>
-              <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}> Finances</div>
-              {[
-                ['CA total brut', `${analytics.revenue.total.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')} FCFA`],
-                [`Commission Wayi (${analytics.revenue.commissionRate})`, `${analytics.revenue.platformFees.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')} FCFA`],
-                ['CA net reversé', `${analytics.revenue.net.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')} FCFA`],
-                ['Panier moyen', `${analytics.orders.avgBasket.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')} FCFA`],
-              ].map(([k, v]) => (
-                <div key={k} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: 13 }}>
-                  <span style={{ color: 'var(--gray)' }}>{k}</span>
-                  <span style={{ fontWeight: 700 }}>{v}</span>
+              {shown.length === 0 ? (
+                <div className="mr-empty">
+                  <span><Receipt size={28} aria-hidden="true" /></span>
+                  <b>{{ todo: 'Pas de commande à accepter', cooking: 'Rien en cuisine', out: 'Aucune commande en route', done: 'Pas encore de commande terminée' }[f]}</b>
+                  <p>{f === 'todo' ? 'Les nouvelles commandes apparaissent ici, avec une alerte.' : 'Elles apparaîtront ici au fil de la journée.'}</p>
                 </div>
-              ))}
-            </div>
-          </>
-        )}
+              ) : shown.map(order => {
+                const tone = TONE[order.status] || 'gray';
+                const payToMe = order.paymentProvider === 'manual' && order.paymentPayee === 'restaurant' && ['awaiting_payment', 'claimed'].includes(order.paymentStatus);
+                const waitWayi = (order.paymentProvider === 'manual' && order.paymentPayee !== 'restaurant' && ['awaiting_payment', 'claimed'].includes(order.paymentStatus)) || (order.paymentProvider === 'kkiapay' && order.paymentStatus !== 'paid');
+                return (
+                  <article key={order.id} className={`mr-order${order.status === 'pending' ? ' new' : ''}`}>
+                    <div className="mr-order-head">
+                      <span className={`mr-ini ${tone}`}>{initialsOf(order.customerName)}</span>
+                      <div className="mr-order-who">
+                        <b>{order.customerName || 'Client'}</b>
+                        <small><Clock size={12} aria-hidden="true" /> {new Date(order.createdAt).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })} · n° {String(order.id).slice(-6).toUpperCase()}</small>
+                      </div>
+                      <div className="mr-order-amt">
+                        <b>{money(order.subtotal ?? order.total)}</b>
+                        <span className={`mr-pill ${tone}`}><i />{LABEL[order.status] || order.status}</span>
+                      </div>
+                    </div>
+                    {f !== 'done' && (
+                      <>
+                        <div className="mr-items">
+                          {(order.items || []).map((it, i) => <div key={i}><em>{it.qty}×</em><span>{it.name}</span></div>)}
+                          {(order.landmark || order.address) && <div className="mr-where"><MapPin size={13} aria-hidden="true" /> {order.landmark || order.address}</div>}
+                        </div>
+                        {order.status === 'pending' && payToMe && (
+                          <div className="mr-note">
+                            {order.paymentStatus === 'claimed' ? `Le client dit avoir envoyé ${money(order.total)} sur ton ${order.paymentTo || 'numéro'}.` : `Paiement ${order.paymentMethod === 'moov' ? 'Moov Money' : 'MTN MoMo'} attendu sur ton numéro : ${money(order.total)}.`}
+                            {order.paymentFromPhone ? ` Depuis ${order.paymentFromPhone}.` : ''}{order.paymentClaim?.reference ? ` Réf. ${order.paymentClaim.reference}.` : ''}
+                            <div className="mr-acts">
+                              <button className="mr-btn ghost" disabled={payBusyId === order.id} onClick={() => decidePayment(order.id, 'reject')}>Pas reçu</button>
+                              <button className="mr-btn" disabled={payBusyId === order.id} onClick={() => decidePayment(order.id, 'confirm')}>J'ai reçu l'argent</button>
+                            </div>
+                          </div>
+                        )}
+                        {order.status === 'pending' && waitWayi && <div className="mr-note">Paiement en cours de vérification par WAYI. Tu pourras accepter juste après.</div>}
+                        {order.status === 'pending' && !payToMe && !waitWayi && (
+                          <div className="mr-acts">
+                            <button className="mr-btn ghost" onClick={() => rejectOrder(order.id)} disabled={decidingId === order.id}>Refuser</button>
+                            <button className="mr-btn" onClick={() => acceptOrder(order.id)} disabled={decidingId === order.id || order.paymentStatus === 'rejected'}>{decidingId === order.id ? <Spinner size={16} color="#fff" /> : <><Check size={17} aria-hidden="true" /> Accepter</>}</button>
+                          </div>
+                        )}
+                        {['confirmed', 'preparing', 'ready', 'on_the_way'].includes(order.status) && (
+                          <div className={`mr-driver${order.driver ? ' ok' : ''}`}>
+                            <span>{order.driver ? <Bike size={18} aria-hidden="true" /> : <Spinner size={16} />}</span>
+                            <p><b>{order.driver ? order.driver.name : 'Recherche du livreur'}</b><small>{order.driver ? (order.status === 'on_the_way' ? 'En route vers le client' : 'Livreur de la commande') : 'WAYI choisit le livreur le plus proche'}</small></p>
+                            {order.driver?.phone && <a href={`tel:${order.driver.phone}`} aria-label="Appeler le livreur"><Phone size={17} aria-hidden="true" /></a>}
+                          </div>
+                        )}
+                        {['confirmed', 'preparing'].includes(order.status) && (
+                          <div className="mr-acts">
+                            {!order.driver && <button className="mr-btn ghost" onClick={() => openDriverPicker(order.id)}><Bike size={16} aria-hidden="true" /> Livreur</button>}
+                            <button className="mr-btn" onClick={() => markReady(order.id)} disabled={readyLoadingId === order.id}>{readyLoadingId === order.id ? <Spinner size={16} color="#fff" /> : <><Check size={17} aria-hidden="true" /> Plat prêt</>}</button>
+                          </div>
+                        )}
+                        {['ready', 'on_the_way'].includes(order.status) && (
+                          order.driver
+                            ? <button className="mr-btn ghost wide" onClick={() => setTrackingId(order.id)}><Navigation size={16} aria-hidden="true" /> Suivre le livreur</button>
+                            : <button className="mr-btn ghost wide" onClick={() => openDriverPicker(order.id)}><Bike size={16} aria-hidden="true" /> Choisir un livreur</button>
+                        )}
+                      </>
+                    )}
+                  </article>
+                );
+              })}
+            </>
+          )}
 
-        {tab === 'plans' && (
-          <>
-            <div style={{ color: 'var(--gray)', fontSize: 13, marginBottom: 16, lineHeight: 1.5 }}>
-              Ton abonnement détermine ta visibilité dans le menu du jour. Plus ton plan est élevé, plus tu apparais en priorité.
-            </div>
-            {Object.entries(plans).map(([key, plan]) => (
-              <div key={key} style={{
-                background: 'var(--white)', borderRadius: 'var(--r-lg)',
-                border: `${m?.subscription?.plan === key ? '2px' : '1px'} solid ${m?.subscription?.plan === key ? 'var(--emerald)' : 'var(--border)'}`,
-                padding: '16px', marginBottom: 12,
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {plan.badge && <DynamicIcon name={plan.badge} size={17} />}
-                    <span style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 16 }}>{plan.label}</span>
-                    {m?.subscription?.plan === key && <span className="badge badge-emerald" style={{ fontSize: 9 }}>Mon plan</span>}
+          {tab === 'menu' && (
+            <>
+              {weeklyDishes && (
+                <div className="mr-card mr-info"><span className="ico"><RefreshCw size={18} aria-hidden="true" /></span><p>Les clients voient {weeklyDishes} plats par semaine. Chaque lundi à minuit, la carte passe aux {weeklyDishes} suivants.</p></div>
+              )}
+              {maxDishes && myDishes.length >= maxDishes && <div className="mr-note">Tu as atteint la limite de plats de ton abonnement.</div>}
+              {dishFormError && !dishModal && <div className="mr-note warn">{dishFormError}</div>}
+              {myDishes.length === 0 ? (
+                <div className="mr-empty">
+                  <span><UtensilsCrossed size={28} aria-hidden="true" /></span>
+                  <b>Ton menu est vide</b>
+                  <p>Ajoute tes plats avec une belle photo : ils apparaîtront dans le menu du jour de WAYI.</p>
+                  <button className="mr-btn" onClick={() => openDishForm(null)}><Plus size={17} aria-hidden="true" /> Ajouter un plat</button>
+                </div>
+              ) : (
+                <div className="mr-dishes">
+                  {myDishes.map(dish => (
+                    <div key={dish.id} className="mr-dish" onClick={() => openDishForm(dish)}>
+                      <div className="mr-dish-photo" style={dish.image ? { backgroundImage: `url("${dish.image}")` } : undefined}>
+                        {!dish.image && <UtensilsCrossed size={26} aria-hidden="true" />}
+                        {weeklyDishes && <span className="mr-badge"><i className={dish.onlineThisWeek ? 'green' : dish.onlineNextWeek ? 'amber' : 'gray'} />{dish.onlineThisWeek ? 'En ligne' : dish.onlineNextWeek ? 'Semaine prochaine' : 'Plus tard'}</span>}
+                        <button className="mr-del" onClick={e => { e.stopPropagation(); if (window.confirm(`Retirer « ${dish.name} » du menu ?`)) removeDish(dish.id); }} aria-label="Retirer le plat"><Trash2 size={15} aria-hidden="true" /></button>
+                      </div>
+                      <div className="mr-dish-body">
+                        <b>{dish.name}</b>
+                        <small>{PERIODS.find(p => p.id === dish.period)?.label} · {CATEGORIES.find(c => c.id === dish.category)?.label}</small>
+                        <div><strong>{money(dish.price)}</strong><Pencil size={15} aria-hidden="true" /></div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {!(maxDishes && myDishes.length >= maxDishes) && myDishes.length > 0 && (
+                <button className="mr-fab" onClick={() => openDishForm(null)}><Plus size={20} aria-hidden="true" /> Ajouter un plat</button>
+              )}
+            </>
+          )}
+
+          {tab === 'stats' && (
+            <>
+              <div className="mr-stats">
+                <div><span className="ico green"><Wallet size={18} aria-hidden="true" /></span><p><b>{money(analytics?.revenue?.net)}</b><small>Net encaissé (après {analytics?.revenue?.commissionRate || `${Math.round((dashboard.commissionRate || 0.15) * 100)}%`})</small></p></div>
+                <div><span className="ico blue"><ShoppingBag size={18} aria-hidden="true" /></span><p><b>{money(analytics?.orders?.avgBasket)}</b><small>Panier moyen</small></p></div>
+                <div><span className="ico"><Receipt size={18} aria-hidden="true" /></span><p><b>{dashboard.stats.totalOrders}</b><small>Commandes au total</small></p></div>
+                <div><span className="ico violet"><Coins size={18} aria-hidden="true" /></span><p><b>{money(dashboard.stats.totalRevenue)}</b><small>Ventes au total</small></p></div>
+              </div>
+              <div className="mr-dark">
+                <span><Trophy size={21} aria-hidden="true" /></span>
+                <p><b>{m?.subscriptionInfo?.label ? `Abonnement ${m.subscriptionInfo.label}` : 'Offre gratuite'}</b><small>{dashboard.message}</small></p>
+              </div>
+              <h3 className="mr-h3">Ce qui se vend {top.length > 0 && <em>{top.length}</em>}</h3>
+              {top.length === 0 ? (
+                <div className="mr-card mr-info"><span className="ico gray"><TrendingUp size={18} aria-hidden="true" /></span><p>Le classement de tes plats apparaîtra après tes premières livraisons.</p></div>
+              ) : (
+                <div className="mr-card mr-rank">
+                  {top.slice(0, 8).map((p, i) => (
+                    <div key={p.name}>
+                      <span className={i === 0 ? 'first' : ''}>{i + 1}</span>
+                      <div>
+                        <p><b>{p.name}</b><strong>{money(p.net)}</strong></p>
+                        <i><em style={{ width: `${Math.round(((p.revenue || 0) / best) * 100)}%` }} className={i === 0 ? 'first' : ''} /></i>
+                        <small>{p.qty} vendu{p.qty > 1 ? 's' : ''}</small>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {analytics?.revenue && (
+                <div className="mr-card mr-lines">
+                  {[['Ventes brutes', money(analytics.revenue.total)], [`Commission WAYI (${analytics.revenue.commissionRate})`, money(analytics.revenue.platformFees)], ['Net reversé', money(analytics.revenue.net)]].map(([k, v]) => (
+                    <div key={k}><span>{k}</span><b>{v}</b></div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {tab === 'account' && (
+            <>
+              {!m?.restaurantLogo && (
+                <button className="mr-card mr-info clickable" onClick={() => logoInput.current?.click()}><span className="ico"><ImagePlus size={18} aria-hidden="true" /></span><p>Ajoute le logo de ton restaurant pour ton espace et tes reçus.</p></button>
+              )}
+              <section className="mr-card mr-form">
+                <div className="mr-card-head"><span className="ico green"><Wallet size={18} aria-hidden="true" /></span><b>Où tes clients te paient</b></div>
+                <p className="mr-muted">
+                  {payoutMode === 'kkiapay'
+                    ? "Les numéros Mobile Money sur lesquels WAYI te reverse tes ventes. Les clients paient en ligne : tu ne prépares une commande que lorsqu'elle est payée."
+                    : "Les numéros Mobile Money qui reçoivent l'argent des commandes. Tu confirmes ensuite la réception dans Commandes. Sans numéro, c'est WAYI qui encaisse."}
+                </p>
+                <label>Numéro MTN MoMo<input type="tel" placeholder="Ex : 01 42 43 63 87" value={payout.momoMtn} onChange={e => setPayout(p => ({ ...p, momoMtn: e.target.value }))} /></label>
+                <label>Numéro Moov Money<input type="tel" placeholder="Ex : 01 94 80 55 22" value={payout.momoMoov} onChange={e => setPayout(p => ({ ...p, momoMoov: e.target.value }))} /></label>
+                {payoutMsg.text && <div className={`mr-note ${payoutMsg.type === 'ok' ? 'ok' : 'warn'}`}>{payoutMsg.text}</div>}
+                <button className="mr-btn wide" onClick={savePayout} disabled={payoutSaving}>{payoutSaving ? 'Enregistrement...' : 'Enregistrer mes numéros'}</button>
+              </section>
+
+              <h3 className="mr-h3">Abonnement</h3>
+              <div className="mr-plans">
+                {Object.entries(plans).map(([key, plan]) => (
+                  <div key={key} className={`mr-plan${m?.subscription?.plan === key ? ' on' : ''}`}>
+                    <div><b>{plan.label}</b>{m?.subscription?.plan === key && <span>Mon offre</span>}</div>
+                    <strong>{money(plan.price)}<small> / mois</small></strong>
+                    <small>Priorité {plan.priority}/3 · jusqu'à {plan.maxDishes || 'illimité'} plats</small>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: 900, color: 'var(--emerald)', fontSize: 16 }}>{(plan.price / 1000)}k FCFA</div>
-                    <div style={{ fontSize: 10, color: 'var(--gray)' }}>/mois</div>
-                  </div>
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--gray)' }}>Priorité {plan.priority}/3 - jusqu'à {plan.maxDishes || 'illimité'} plats</div>
+                ))}
               </div>
-            ))}
 
-            <div style={{ background: 'var(--white)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 16, marginTop: 20 }}>
-              <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 12 }}>Changer mon mot de passe</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <input placeholder="Mot de passe actuel" type="password" value={pwForm.currentPassword} onChange={e => setPwForm(f => ({ ...f, currentPassword: e.target.value }))} />
-                <input placeholder="Nouveau mot de passe" type="password" value={pwForm.newPassword} onChange={e => setPwForm(f => ({ ...f, newPassword: e.target.value }))} />
-                <input placeholder="Confirmer le nouveau mot de passe" type="password" value={pwForm.confirmPassword} onChange={e => setPwForm(f => ({ ...f, confirmPassword: e.target.value }))} />
-
-                {pwError && <div style={{ color: 'var(--danger)', fontSize: 12, fontWeight: 600 }}>{pwError}</div>}
-                {pwSuccess && <div style={{ color: 'var(--emerald-dark)', fontSize: 12, fontWeight: 600 }}>Mot de passe mis à jour.</div>}
-
-                <button onClick={submitPasswordChange} disabled={pwSaving} className="btn btn-primary" style={{ padding: 12, fontSize: 13 }}>
-                  {pwSaving ? <Spinner size={16} color="#fff" /> : 'Mettre à jour'}
-                </button>
-              </div>
-            </div>
-          </>
-        )}
+              <section className="mr-card mr-form">
+                <div className="mr-card-head"><span className="ico blue"><Lock size={18} aria-hidden="true" /></span><b>Changer mon mot de passe</b></div>
+                <input placeholder="Mot de passe actuel" type="password" autoComplete="current-password" value={pwForm.currentPassword} onChange={e => setPwForm(x => ({ ...x, currentPassword: e.target.value }))} />
+                <input placeholder="Nouveau mot de passe" type="password" autoComplete="new-password" value={pwForm.newPassword} onChange={e => setPwForm(x => ({ ...x, newPassword: e.target.value }))} />
+                <input placeholder="Confirmer le nouveau mot de passe" type="password" autoComplete="new-password" value={pwForm.confirmPassword} onChange={e => setPwForm(x => ({ ...x, confirmPassword: e.target.value }))} />
+                {pwError && <div className="mr-note warn">{pwError}</div>}
+                {pwSuccess && <div className="mr-note ok">Mot de passe mis à jour.</div>}
+                <button className="mr-btn wide" onClick={submitPasswordChange} disabled={pwSaving}>{pwSaving ? <Spinner size={16} color="#fff" /> : 'Mettre à jour'}</button>
+              </section>
+              <button className="mr-card mr-logout" onClick={logout}><span className="ico red"><LogOut size={18} aria-hidden="true" /></span> Se déconnecter</button>
+            </>
+          )}
+        </div>
       </div>
+
+      <nav className="mr-nav">
+        {[['orders', 'Commandes', Receipt, todo.length], ['menu', 'Mon menu', UtensilsCrossed], ['stats', 'Chiffres', TrendingUp], ['account', 'Compte', Store]].map(([k, label, Icon, n]) => (
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span><Icon size={21} aria-hidden="true" />{n > 0 && <em>{n}</em>}</span>{label}</button>
+        ))}
+      </nav>
+
+      {/* Ajout ou modification d'un plat */}
+      {dishModal && (
+        <div className="mr-sheet-bg" onClick={() => { setDishModal(false); cancelEditDish(); }}>
+          <div className="mr-sheet" onClick={e => e.stopPropagation()}>
+            <div className="mr-sheet-head"><b>{editingDishId ? 'Modifier le plat' : 'Ajouter un plat'}</b><button onClick={() => { setDishModal(false); cancelEditDish(); }} aria-label="Fermer"><X size={18} aria-hidden="true" /></button></div>
+            <div className="mr-form">
+              <button className="mr-photo-pick" style={dishForm.image ? { backgroundImage: `url("${dishForm.image}")` } : undefined} onClick={() => photoInput.current?.click()}>
+                {photoBusy ? <Spinner size={22} /> : !dishForm.image && <><ImagePlus size={26} aria-hidden="true" /><span>Ajouter une photo</span></>}
+                {dishForm.image && !photoBusy && <em><Camera size={14} aria-hidden="true" /> Changer</em>}
+              </button>
+              <input ref={photoInput} type="file" accept="image/*" hidden onChange={e => { uploadDishPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+              <label>Nom du plat<input value={dishForm.name} onChange={e => setDishForm(x => ({ ...x, name: e.target.value }))} placeholder="Ex : poulet braisé, alloco" /></label>
+              <div className="mr-two">
+                <label>Prix (FCFA)<input type="number" inputMode="numeric" value={dishForm.price} onChange={e => setDishForm(x => ({ ...x, price: e.target.value }))} placeholder="3 500" /></label>
+                <label>Moment
+                  <select value={dishForm.period} onChange={e => setDishForm(x => ({ ...x, period: e.target.value }))}>{PERIODS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
+                </label>
+              </div>
+              <label>Catégorie
+                <select value={dishForm.category} onChange={e => setDishForm(x => ({ ...x, category: e.target.value }))}>{CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
+              </label>
+              <label>Description<input value={dishForm.desc} onChange={e => setDishForm(x => ({ ...x, desc: e.target.value }))} placeholder="Ce que contient le plat" /></label>
+              <details>
+                <summary>Plus de détails (facultatif)</summary>
+                <textarea rows={3} placeholder="Caractéristiques : ingrédients, taille, cuisson... Une ligne par élément." value={dishForm.characteristics} onChange={e => setDishForm(x => ({ ...x, characteristics: e.target.value }))} />
+                <textarea rows={3} placeholder="Avantages : fraîcheur, fait maison..." value={dishForm.advantages} onChange={e => setDishForm(x => ({ ...x, advantages: e.target.value }))} />
+                <textarea rows={3} placeholder="Bénéfices : repas complet, gain de temps..." value={dishForm.benefits} onChange={e => setDishForm(x => ({ ...x, benefits: e.target.value }))} />
+              </details>
+              {dishFormError && <div className="mr-note warn">{dishFormError}</div>}
+              <button className="mr-btn wide" onClick={async () => { const ok = await submitDish(); if (ok) setDishModal(false); }} disabled={savingDish || photoBusy}>{savingDish ? <Spinner size={16} color="#fff" /> : editingDishId ? 'Enregistrer' : 'Ajouter au menu'}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Sélection du livreur */}
       {driverPickerOrderId && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-          <div style={{ background: 'var(--white)', borderRadius: '20px 20px 0 0', padding: '20px', width: '100%', maxWidth: 480, maxHeight: '70vh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 17 }}>Choisir un livreur</div>
-              <button onClick={() => setDriverPickerOrderId(null)} style={{ background: 'var(--cream)', border: 'none', borderRadius: '50%', width: 28, height: 28, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={15} strokeWidth={2.4} aria-hidden="true" /></button>
-            </div>
-
-            {loadingDrivers ? (
-              <div style={{ textAlign: 'center', padding: '30px 0' }}><Spinner size={24} /></div>
-            ) : availableDrivers.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--gray)', fontSize: 13 }}>
-                Aucun livreur disponible pour le moment. Réessaie dans quelques minutes.
-              </div>
-            ) : (
-              availableDrivers.map(d => (
-                <button key={d.id} onClick={() => assignDriver(d.id)} disabled={assigningDriverId === d.id}
-                  style={{ width: '100%', background: 'var(--cream)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '12px 14px', marginBottom: 8, cursor: 'pointer', fontFamily: 'var(--font-body)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ textAlign: 'left' }}>
-                    <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--ink)' }}>{d.name}</div>
-                    <div style={{ fontSize: 11, color: 'var(--gray)' }}>
-                      {d.vehicle?.type || 'Véhicule'} - Note {d.rating ?? '-'}
-                      {d.distanceKm !== null && ` - ${d.distanceKm} km`}
-                    </div>
-                  </div>
-                  {assigningDriverId === d.id ? <Spinner size={16} /> : (
-                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--emerald)' }}>Assigner</span>
-                  )}
+        <div className="mr-sheet-bg" onClick={() => setDriverPickerOrderId(null)}>
+          <div className="mr-sheet" onClick={e => e.stopPropagation()}>
+            <div className="mr-sheet-head"><b>Choisir un livreur</b><button onClick={() => setDriverPickerOrderId(null)} aria-label="Fermer"><X size={18} aria-hidden="true" /></button></div>
+            <p className="mr-muted">WAYI propose aussi la course automatiquement au livreur le plus proche.</p>
+            {loadingDrivers ? <div style={{ textAlign: 'center', padding: 30 }}><Spinner size={24} /></div>
+              : availableDrivers.length === 0 ? <div className="mr-empty slim"><b>Aucun livreur en ligne</b><p>Réessaie dans quelques minutes.</p></div>
+              : availableDrivers.map(d => (
+                <button key={d.id} className="mr-drv" onClick={() => assignDriver(d.id)} disabled={assigningDriverId === d.id}>
+                  <span className="ico green"><Bike size={18} aria-hidden="true" /></span>
+                  <p><b>{d.name}</b><small>{[d.distanceKm != null && `${d.distanceKm} km`, d.rating != null && `note ${d.rating}`].filter(Boolean).join(' · ')}</small></p>
+                  {assigningDriverId === d.id ? <Spinner size={16} /> : <strong>Choisir</strong>}
                 </button>
-              ))
-            )}
+              ))}
           </div>
         </div>
       )}

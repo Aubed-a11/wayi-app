@@ -122,6 +122,8 @@ export const merchantAPI = {
   removeDish: (id) => merchantApi.delete(`/merchants/dishes/${id}`),
   plans: () => merchantApi.get('/merchants/subscription/plans'),
   analytics: () => merchantApi.get('/merchants/analytics'),
+  dishPhoto: (data, ext) => merchantApi.post('/merchants/dishes/photo', { data, ext }, { timeout: 60000 }),
+  logo: (data, ext) => merchantApi.post('/merchants/logo', { data, ext }, { timeout: 60000 }),
 };
 
 // Instance dédiée aux boutiques partenaires de l'univers Mode

@@ -413,4 +413,41 @@ try {
   } else console.log('  boutique : pas de jeton', JSON.stringify(sh).slice(0, 200));
 } catch (e) { console.log('  captures Mode :', e.message); }
 
+// Sites web des espaces restaurant (admin.wayibenin.com) et livreur
+try {
+  const webShot = async (url, key, token, name, after) => {
+    const pg = await browser.newPage();
+    await pg.setViewport({ width: W, height: H, deviceScaleFactor: 2, isMobile: true });
+    pg.on('pageerror', (e) => console.log('  erreur', name, ':', String(e).slice(0, 200)));
+    await pg.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await pg.evaluate((k, t) => { localStorage.clear(); localStorage.setItem(k, t); }, key, token);
+    await pg.goto(url, { waitUntil: 'networkidle2', timeout: 60000 }); await sleep(4500);
+    await pg.screenshot({ path: `${OUT}/${name}.png` }); console.log('  capture', name);
+    if (after) await after(pg);
+    await pg.close();
+  };
+  const clickNav = (pg, sel, txt) => pg.evaluate((s2, t) => { const el = [...document.querySelectorAll(s2)].find(b => b.textContent.includes(t)); if (el) el.click(); }, sel, txt);
+  if (merchant) {
+    await webShot('http://localhost:8082/', 'wayi_merchant_token', merchant.token, '24-web-restaurant-commandes', async (pg) => {
+      for (const [n, t] of [['25', 'Mon menu'], ['26', 'Chiffres'], ['27', 'Compte']]) {
+        await clickNav(pg, '.mr-nav button', t); await sleep(1800);
+        await pg.screenshot({ path: `${OUT}/${n}-web-restaurant-${t.toLowerCase().replace(' ', '-')}.png` }); console.log('  capture', n);
+        if (t === 'Mon menu') {
+          await pg.evaluate(() => document.querySelector('.mr-dish')?.click()); await sleep(1500);
+          await pg.screenshot({ path: `${OUT}/25b-web-restaurant-plat.png` }); console.log('  capture 25b');
+          await pg.evaluate(() => document.querySelector('.mr-sheet-head button')?.click()); await sleep(600);
+        }
+      }
+    });
+  }
+  if (driver) {
+    await webShot('http://localhost:8083/', 'wayi_driver_token', driver.token, '32-web-livreur-accueil', async (pg) => {
+      await pg.evaluate(() => document.querySelector('.dv-scroll')?.scrollBy(0, 600)); await sleep(1200);
+      await pg.screenshot({ path: `${OUT}/33-web-livreur-suite.png` }); console.log('  capture 33');
+      await clickNav(pg, '.dv-nav button', 'Compte'); await sleep(1500);
+      await pg.screenshot({ path: `${OUT}/34-web-livreur-compte.png` }); console.log('  capture 34');
+    });
+  }
+} catch (e) { console.log('  captures web pro :', e.message); }
+
 await browser.close();
