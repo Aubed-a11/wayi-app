@@ -5,7 +5,7 @@
 .au::before, .au::after { content: ''; position: fixed; border-radius: 50%; pointer-events: none; background: rgba(255, 255, 255, .08); }
 .au::before { width: 340px; height: 340px; right: -120px; top: -120px; }
 .au::after { width: 260px; height: 260px; left: -100px; bottom: -80px; background: rgba(255, 255, 255, .05); }
-.au-inner { position: relative; z-index: 1; min-height: 100%; width: 100%; max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; }
+.au .au-inner { position: relative; z-index: 1; min-height: 100%; width: 100%; max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; }
 .au-head { padding: calc(env(safe-area-inset-top, 0px) + 36px) 26px 26px; color: #fff; }
 .au-logo { width: 58px; height: 58px; border-radius: 18px; box-shadow: 0 10px 24px rgba(0, 0, 0, .25); border: 2px solid rgba(255, 255, 255, .5); }
 .au-head h1 { font-size: 27px; font-weight: 800; letter-spacing: -.5px; line-height: 1.15; margin: 18px 0 6px; color: #fff; }
@@ -16,9 +16,21 @@
 .au-card { flex: 1; background: #fff; border-radius: 30px 30px 0 0; padding: 26px 22px 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 -10px 30px rgba(0, 0, 0, .12); }
 .au-foot { background: #fff; text-align: center; font-size: 11.5px; color: #8A909C; padding: 0 20px calc(env(safe-area-inset-bottom, 0px) + 18px); }
 @media (min-width: 640px) {
-  .au-inner { justify-content: center; padding: 30px 0; }
+  .au .au-inner { justify-content: center; padding: 30px 0; }
   .au-card { flex: none; border-radius: 28px; box-shadow: 0 24px 60px rgba(60, 20, 5, .3); }
   .au-foot { background: none; color: rgba(255, 255, 255, .75); padding-top: 16px; }
+}
+@media (min-width: 1024px) {
+  .au .au-inner { max-width: 1060px; display: grid; grid-template-columns: 1fr 440px; column-gap: 72px; align-content: center; align-items: center; padding: 40px 40px; }
+  .au-head { padding: 0; grid-column: 1; grid-row: 1; }
+  .au-logo { width: 72px; height: 72px; border-radius: 22px; }
+  .au-head h1 { font-size: 46px; letter-spacing: -1.2px; margin: 26px 0 12px; }
+  .au-head p { font-size: 17px; max-width: 460px; }
+  .au-points { margin-top: 28px; gap: 14px; }
+  .au-points li { font-size: 15px; }
+  .au-points span { width: 38px; height: 38px; border-radius: 12px; }
+  .au-card { grid-column: 2; grid-row: 1; padding: 30px 28px; }
+  .au-foot { grid-column: 1 / -1; grid-row: 2; padding-top: 28px; }
 }
 .au-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #F2F3F5; border-radius: 16px; padding: 4px; }
 .au-tabs button { border: none; background: none; border-radius: 12px; padding: 11px; font: 700 13.5px var(--font-body); color: #8A909C; cursor: pointer; transition: background .2s, color .2s; }

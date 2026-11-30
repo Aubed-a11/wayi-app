@@ -453,6 +453,8 @@ try {
     await lg.setViewport({ width: W, height: H, deviceScaleFactor: 2, isMobile: true });
     await lg.goto('http://localhost:8083/', { waitUntil: 'networkidle2' }); await sleep(3500);
     await lg.screenshot({ path: `${OUT}/46-livreur-connexion.png` }); console.log('  capture 46');
+    await lg.setViewport({ width: 1440, height: 900 }); await sleep(1200);
+    await lg.screenshot({ path: `${OUT}/47-livreur-connexion-bureau.png` }); console.log('  capture 47');
     await lg.close(); await lgCtx.close();
   }
   if (merchant) {
