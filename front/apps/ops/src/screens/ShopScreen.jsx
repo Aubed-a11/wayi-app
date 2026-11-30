@@ -4,9 +4,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   LayoutDashboard, Shirt, Receipt, MessageCircle, LogOut, RefreshCw, Plus, Pencil, Trash2, PauseCircle, PlayCircle,
-  X, ImagePlus, Package, Wallet, Star, Boxes, Truck, SendHorizontal, EyeOff, Check, Loader2, KeyRound,
+  X, ImagePlus, Package, Wallet, Star, Boxes, Truck, SendHorizontal, EyeOff, Check, Loader2, KeyRound, Mail,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { AuthLayout, AuthField, AuthError } from '../components/AuthLayout';
 import { shopAPI } from '../api';
 import '../admin.css';
 
@@ -79,20 +80,24 @@ export function ShopLoginScreen() {
     finally { setBusy(false); }
   };
   return (
-    <div className="sh-login">
-      <form className="sh-login-card" onSubmit={submit}>
-        <img src="/logo.png" alt="WAYI" />
-        <h1>Espace boutique</h1>
-        <p>WAYI Mode : publie tes articles et prépare tes commandes.</p>
-        <div className="bo-form">
-          <label>E-mail<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
-          <label>Mot de passe<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
-          {error && <div className="bo-notice ko">{error}</div>}
-          <button className="bo-btn full" disabled={busy}>{busy ? 'Connexion...' : 'Me connecter'}</button>
-          <button type="button" className="bo-link" onClick={() => navigate('ops_login')}>Retour</button>
-        </div>
+    <AuthLayout
+      title="Espace boutique"
+      subtitle="WAYI Mode : publie tes articles et prépare les commandes que WAYI t'envoie."
+      points={[
+        { Icon: Shirt, text: 'Tes articles avec leurs tailles et ton stock' },
+        { Icon: EyeOff, text: 'Ton nom reste caché aux clients' },
+        { Icon: Wallet, text: 'Paiement et livraison gérés par WAYI' },
+      ]}
+    >
+      <form onSubmit={submit} style={{ display: 'contents' }}>
+        <h2>Connexion</h2>
+        <AuthField label="E-mail" icon={Mail} type="email" autoComplete="username" placeholder="boutique@exemple.com" value={email} onChange={e => { setEmail(e.target.value); setError(''); }} required />
+        <AuthField label="Mot de passe" icon={KeyRound} type="password" autoComplete="current-password" placeholder="Ton mot de passe" value={password} onChange={e => { setPassword(e.target.value); setError(''); }} required />
+        <AuthError>{error}</AuthError>
+        <button className="au-btn" disabled={busy}>{busy ? 'Connexion...' : 'Se connecter'}</button>
+        <button type="button" className="au-link" onClick={() => navigate('ops_login')}>Changer d'espace</button>
       </form>
-    </div>
+    </AuthLayout>
   );
 }
 

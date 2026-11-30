@@ -427,6 +427,32 @@ try {
     await pg.close();
   };
   const clickNav = (pg, sel, txt) => pg.evaluate((s2, t) => { const el = [...document.querySelectorAll(s2)].find(b => b.textContent.includes(t)); if (el) el.click(); }, sel, txt);
+  // Pages de connexion (sans compte ouvert)
+  {
+    const lg = await browser.newPage();
+    await lg.setViewport({ width: W, height: H, deviceScaleFactor: 2, isMobile: true });
+    lg.on('pageerror', (e) => console.log('  erreur connexion :', String(e).slice(0, 200)));
+    await lg.goto('http://localhost:8082/', { waitUntil: 'domcontentloaded' }); await lg.evaluate(() => localStorage.clear());
+    await lg.goto('http://localhost:8082/', { waitUntil: 'networkidle2' }); await sleep(3500);
+    await lg.screenshot({ path: `${OUT}/40-pro-choix-espace.png` }); console.log('  capture 40');
+    for (const [n, t] of [['41-pro-connexion-restaurant', 'Restaurant partenaire'], ['43-pro-connexion-boutique', 'Boutique partenaire'], ['44-pro-connexion-admin', 'Administration']]) {
+      await lg.evaluate((t2) => { const el = [...document.querySelectorAll('.au-choice')].find(b => b.textContent.includes(t2)); if (el) el.click(); }, t); await sleep(1500);
+      await lg.screenshot({ path: `${OUT}/${n}.png` }); console.log('  capture', n);
+      if (n.startsWith('41')) {
+        await lg.evaluate(() => { const el = [...document.querySelectorAll('.au-tabs button')].find(b => b.textContent.includes('Créer')); if (el) el.click(); }); await sleep(1000);
+        await lg.screenshot({ path: `${OUT}/42-pro-inscription-restaurant.png` }); console.log('  capture 42');
+      }
+      await lg.evaluate(() => { const el = [...document.querySelectorAll('.au-link')].find(b => b.textContent.includes('Changer')); if (el) el.click(); }); await sleep(1200);
+    }
+    await lg.setViewport({ width: 1440, height: 900 });
+    await lg.evaluate(() => { const el = [...document.querySelectorAll('.au-choice')].find(b => b.textContent.includes('Restaurant')); if (el) el.click(); }); await sleep(1500);
+    await lg.screenshot({ path: `${OUT}/45-pro-connexion-restaurant-bureau.png` }); console.log('  capture 45');
+    await lg.goto('http://localhost:8083/', { waitUntil: 'domcontentloaded' }); await lg.evaluate(() => localStorage.clear());
+    await lg.setViewport({ width: W, height: H, deviceScaleFactor: 2, isMobile: true });
+    await lg.goto('http://localhost:8083/', { waitUntil: 'networkidle2' }); await sleep(3500);
+    await lg.screenshot({ path: `${OUT}/46-livreur-connexion.png` }); console.log('  capture 46');
+    await lg.close();
+  }
   if (merchant) {
     await webShot('http://localhost:8082/', 'wayi_merchant_token', merchant.token, '24-web-restaurant-commandes', async (pg) => {
       for (const [n, t] of [['25', 'Mon menu'], ['26', 'Chiffres'], ['27', 'Compte']]) {
