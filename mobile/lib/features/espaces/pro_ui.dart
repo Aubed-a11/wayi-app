@@ -123,7 +123,11 @@ class HeroStat extends StatelessWidget {
               Expanded(child: Text(label, style: font(size: 11, weight: FontWeight.w600, color: highlight ? C.ink2 : Colors.white.withValues(alpha: 0.85)), maxLines: 1, overflow: TextOverflow.ellipsis)),
             ]),
             const SizedBox(height: 4),
-            Text(value, style: font(size: 18, weight: FontWeight.w800, color: highlight ? C.ink : Colors.white, spacing: -0.3), maxLines: 1, overflow: TextOverflow.ellipsis),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value, style: font(size: 18, weight: FontWeight.w800, color: highlight ? C.ink : Colors.white, spacing: -0.3), maxLines: 1),
+            ),
           ]),
         ),
       );
@@ -149,7 +153,7 @@ class ProStat extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(value, style: font(size: 16, weight: FontWeight.w800, spacing: -0.2), maxLines: 1, overflow: TextOverflow.ellipsis),
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: font(size: 16, weight: FontWeight.w800, spacing: -0.2), maxLines: 1)),
                 const SizedBox(height: 1),
                 Text(label, style: small(), maxLines: 2, overflow: TextOverflow.ellipsis),
               ]),

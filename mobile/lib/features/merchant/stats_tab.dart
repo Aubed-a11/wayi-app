@@ -55,7 +55,7 @@ class _StatsTabState extends State<StatsTab> {
             bottom: Row(children: [
               HeroStat(value: fcfa(asNum(s['monthlyRevenue'])), label: 'Ce mois', icon: Ic.chart),
               const SizedBox(width: 8),
-              HeroStat(value: s['rating'] == null ? '-' : '${asNum(s['rating']).toStringAsFixed(1)}/5', label: '${asNum(s['reviewCount']).toInt()} avis', icon: Ic.star, highlight: true),
+              HeroStat(value: asNum(s['reviewCount']) == 0 || s['rating'] == null ? 'Nouveau' : '${asNum(s['rating']).toStringAsFixed(1)}/5', label: asNum(s['reviewCount']) == 0 ? 'Pas encore d\'avis' : '${asNum(s['reviewCount']).toInt()} avis', icon: Ic.star, highlight: true),
             ]),
           ),
           Padding(
