@@ -445,6 +445,7 @@ try {
       await lg.evaluate(() => { const el = [...document.querySelectorAll('.au-link')].find(b => b.textContent.includes('Changer')); if (el) el.click(); }); await sleep(1200);
     }
     await lg.setViewport({ width: 1440, height: 900 });
+    await lg.goto('http://localhost:8082/', { waitUntil: 'networkidle2' }); await sleep(3500);
     await lg.evaluate(() => { const el = [...document.querySelectorAll('.au-choice')].find(b => b.textContent.includes('Restaurant')); if (el) el.click(); }); await sleep(1500);
     await lg.screenshot({ path: `${OUT}/45-pro-connexion-restaurant-bureau.png` }); console.log('  capture 45');
     await lg.goto('http://localhost:8083/', { waitUntil: 'domcontentloaded' }); await lg.evaluate(() => localStorage.clear());
