@@ -429,7 +429,8 @@ try {
   const clickNav = (pg, sel, txt) => pg.evaluate((s2, t) => { const el = [...document.querySelectorAll(s2)].find(b => b.textContent.includes(t)); if (el) el.click(); }, sel, txt);
   // Pages de connexion (sans compte ouvert)
   {
-    const lg = await browser.newPage();
+    const lgCtx = await browser.createBrowserContext();
+    const lg = await lgCtx.newPage();
     await lg.setViewport({ width: W, height: H, deviceScaleFactor: 2, isMobile: true });
     lg.on('pageerror', (e) => console.log('  erreur connexion :', String(e).slice(0, 200)));
     await lg.goto('http://localhost:8082/', { waitUntil: 'domcontentloaded' }); await lg.evaluate(() => localStorage.clear());
@@ -452,7 +453,7 @@ try {
     await lg.setViewport({ width: W, height: H, deviceScaleFactor: 2, isMobile: true });
     await lg.goto('http://localhost:8083/', { waitUntil: 'networkidle2' }); await sleep(3500);
     await lg.screenshot({ path: `${OUT}/46-livreur-connexion.png` }); console.log('  capture 46');
-    await lg.close();
+    await lg.close(); await lgCtx.close();
   }
   if (merchant) {
     await webShot('http://localhost:8082/', 'wayi_merchant_token', merchant.token, '24-web-restaurant-commandes', async (pg) => {
