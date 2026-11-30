@@ -298,6 +298,7 @@ export default function MerchantScreen() {
 
   const m = dashboard.merchant;
   const money = (n) => `${Number(n || 0).toLocaleString('fr-FR').replace(/[  ]/g, ' ')} FCFA`;
+  const moneyShort = (n) => `${Number(n || 0).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} F`;
   const todo = orders.filter(o => o.status === 'pending');
   const cooking = orders.filter(o => ['confirmed', 'preparing'].includes(o.status));
   const out = orders.filter(o => ['ready', 'on_the_way'].includes(o.status));
@@ -317,11 +318,11 @@ export default function MerchantScreen() {
 
   const hero = {
     orders: { over: greeting, title: m?.restaurantName, sub: todo.length ? `${todo.length} commande${todo.length > 1 ? 's' : ''} à accepter maintenant` : 'Aucune commande en attente. Les nouvelles arrivent avec une alerte.',
-      stats: [['À accepter', todo.length, Bell, todo.length > 0], ['En cuisine', cooking.length, Flame], ["Aujourd'hui", money(dashboard.stats.todayRevenue), Coins]] },
+      stats: [['À accepter', todo.length, Bell, todo.length > 0], ['En cuisine', cooking.length, Flame], ["Aujourd'hui", moneyShort(dashboard.stats.todayRevenue), Coins]] },
     menu: { over: 'Ma carte', title: 'Mon menu', sub: maxDishes ? `Jusqu'à ${maxDishes} plats avec ton abonnement` : 'Tes plats, tels que les clients les voient',
-      stats: [['Plats', `${myDishes.length}${maxDishes ? `/${maxDishes}` : ''}`, UtensilsCrossed], [weeklyDishes ? 'Cette semaine' : 'En ligne', online, Eye, true], ['Prix moyen', avgPrice ? money(avgPrice) : '-', Coins]] },
+      stats: [['Plats', `${myDishes.length}${maxDishes ? `/${maxDishes}` : ''}`, UtensilsCrossed], [weeklyDishes ? 'Cette semaine' : 'En ligne', online, Eye, true], ['Prix moyen', avgPrice ? moneyShort(avgPrice) : '-', Coins]] },
     stats: { over: "Chiffre d'affaires du jour", title: money(dashboard.stats.todayRevenue), sub: `${dashboard.stats.todayOrders} commande${dashboard.stats.todayOrders > 1 ? 's' : ''} aujourd'hui`,
-      stats: [['Ce mois', money(dashboard.stats.monthlyRevenue), TrendingUp], [dashboard.stats.reviewCount ? `${dashboard.stats.reviewCount} avis` : "Pas encore d'avis", dashboard.stats.reviewCount ? `${Number(dashboard.stats.rating).toFixed(1)}/5` : 'Nouveau', Star, true]] },
+      stats: [['Ce mois', moneyShort(dashboard.stats.monthlyRevenue), TrendingUp], [dashboard.stats.reviewCount ? `${dashboard.stats.reviewCount} avis` : "Pas encore d'avis", dashboard.stats.reviewCount ? `${Number(dashboard.stats.rating).toFixed(1)}/5` : 'Nouveau', Star, true]] },
     account: { over: 'Espace restaurant', title: m?.restaurantName, sub: `${m?.name || ''} · ${m?.subscriptionInfo?.label ? `abonnement ${m.subscriptionInfo.label}` : 'offre gratuite'}`, stats: [] },
   }[tab];
 

@@ -206,3 +206,4 @@
   .mr-dishes { grid-template-columns: repeat(3, 1fr); }
   .mr-stats { grid-template-columns: repeat(4, 1fr); }
 }
+.screen.mr { background: #F6F7F9; }

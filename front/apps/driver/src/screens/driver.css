@@ -146,3 +146,4 @@
 .dv-ping-acts { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 @keyframes dvFade { from { opacity: 0; } }
 @keyframes dvUp { from { transform: translateY(60px); opacity: .5; } }
+.screen.dv { background: #F6F7F9; }
