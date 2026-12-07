@@ -49,13 +49,14 @@ function layout({ preheader = '', body, footer = 'Tu reçois ce message parce qu
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F5F7;"><tr><td align="center" style="padding:28px 12px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:24px;overflow:hidden;box-shadow:0 8px 28px rgba(21,24,31,0.08);">
     <tr><td align="center" style="background:${SOFT};padding:26px 20px 18px;">
-      <a href="${SITE}" style="text-decoration:none;"><img src="${LOGO}" width="78" height="81" alt="WAYI" style="display:block;border:0;width:78px;height:auto;"></a>
+      <a href="${SITE}" style="text-decoration:none;"><img src="${LOGO}" width="78" height="78" alt="WAYI" style="display:block;border:0;width:78px;height:auto;"></a>
       <div style="${FONT}margin-top:8px;font-size:13px;color:${BRAND_DARK};font-weight:700;">Les bons plats, livrés chez toi.</div>
     </td></tr>
     <tr><td style="height:5px;line-height:5px;font-size:0;background:${BRAND};background-image:linear-gradient(90deg,#FF8A2B,${BRAND},${BRAND_DARK});">&nbsp;</td></tr>
     <tr><td style="padding:30px 30px 24px;">${body}</td></tr>
     <tr><td style="padding:18px 30px 26px;border-top:1px solid #F1F2F4;">
       <p style="${FONT}margin:0;font-size:12px;line-height:1.6;color:#9CA3AF;">${footer}<br>
+      Une question ? Écris-nous à <a href="mailto:contact@wayibenin.com" style="color:${BRAND};text-decoration:none;">contact@wayibenin.com</a><br>
       WAYI Bénin · <a href="${SITE}" style="color:${BRAND};text-decoration:none;">wayibenin.com</a></p>
     </td></tr>
   </table>

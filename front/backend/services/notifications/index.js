@@ -145,7 +145,10 @@ async function sendSMS({ to, message }) {
 
 // ── EMAIL (Resend) ────────────────────────────────────────────
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
-const EMAIL_FROM = process.env.EMAIL_FROM || 'WAYI <no-reply@wayi.bj>';
+// Adresse officielle de WAYI Bénin : expéditeur et adresse de réponse de tous les e-mails
+const EMAIL_CONTACT = 'contact@wayibenin.com';
+const EMAIL_FROM = process.env.EMAIL_FROM || `WAYI Bénin <${EMAIL_CONTACT}>`;
+const EMAIL_REPLY_TO = process.env.EMAIL_REPLY_TO || EMAIL_CONTACT;
 
 // ── SMTP (envoi via un compte e-mail classique, ex: Gmail) ─────
 const SMTP_HOST = process.env.SMTP_HOST || '';
@@ -172,7 +175,7 @@ async function sendEmail({ to, subject, html }) {
   if (SMTP_HOST && SMTP_USER && SMTP_PASS) {
     try {
       const transporter = getSmtpTransporter();
-      const info = await transporter.sendMail({ from: EMAIL_FROM, to, subject, html });
+      const info = await transporter.sendMail({ from: EMAIL_FROM, replyTo: EMAIL_REPLY_TO, to, subject, html });
       return { success: true, provider: 'smtp', messageId: info.messageId, to };
     } catch (err) {
       console.error('[SMTP] Error:', err.message);
@@ -185,7 +188,7 @@ async function sendEmail({ to, subject, html }) {
     try {
       const { data } = await axios.post(
         'https://api.resend.com/emails',
-        { from: EMAIL_FROM, to, subject, html },
+        { from: EMAIL_FROM, reply_to: EMAIL_REPLY_TO, to, subject, html },
         { headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' } }
       );
       return { success: true, provider: 'resend', messageId: data.id, to };

@@ -9,6 +9,8 @@
 #   Paiement Kkiapay (MTN MoMo, Moov Money, carte), facultatifs, copies dans le .env du serveur :
 #   KKIAPAY_PUBLIC_KEY, KKIAPAY_PRIVATE_KEY, KKIAPAY_SECRET, KKIAPAY_WEBHOOK_SECRET
 #   KKIAPAY_SANDBOX  true pour les tests (aucun vrai prelevement), false pour l'argent reel
+#   E-mails (codes d'inscription, mot de passe oublie...), facultatifs, copies dans le .env du serveur :
+#   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS de la boite contact@wayibenin.com, EMAIL_FROM
 name: Deployer le serveur WAYI
 
 on:
@@ -33,6 +35,11 @@ jobs:
       KKIAPAY_SECRET: ${{ secrets.KKIAPAY_SECRET }}
       KKIAPAY_WEBHOOK_SECRET: ${{ secrets.KKIAPAY_WEBHOOK_SECRET }}
       KKIAPAY_SANDBOX: ${{ secrets.KKIAPAY_SANDBOX }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASS: ${{ secrets.SMTP_PASS }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
     steps:
       - uses: actions/checkout@v4
       - name: Secret VPS_PASSWORD present ?
@@ -56,10 +63,10 @@ jobs:
         run: |
           # Reglages a ecrire dans le .env du serveur (seulement ceux fournis en secret)
           : > reglages.env
-          for k in KKIAPAY_PUBLIC_KEY KKIAPAY_PRIVATE_KEY KKIAPAY_SECRET KKIAPAY_WEBHOOK_SECRET KKIAPAY_SANDBOX; do
+          for k in KKIAPAY_PUBLIC_KEY KKIAPAY_PRIVATE_KEY KKIAPAY_SECRET KKIAPAY_WEBHOOK_SECRET KKIAPAY_SANDBOX SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS EMAIL_FROM; do
             v="${!k}"; if [ -n "$v" ]; then printf '%s=%s\n' "$k" "$v" >> reglages.env; fi
           done
-          if [ -s reglages.env ]; then echo "Reglages Kkiapay fournis : $(cut -d= -f1 reglages.env | tr '\n' ' ')"; fi
+          if [ -s reglages.env ]; then echo "Reglages fournis : $(cut -d= -f1 reglages.env | tr '\n' ' ')"; fi
           REGLAGES=$(base64 -w0 reglages.env)
           sshpass -e ssh -o StrictHostKeyChecking=accept-new root@$HOST bash -s -- "$CLAUDE_KEY" "$REGLAGES" <<'SCRIPT'
           set -e
