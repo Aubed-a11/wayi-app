@@ -642,3 +642,7 @@ html, body, #root, .app-shell, .screen { background: #FFFFFF; }
 .w-img:not([style*="background-image"]) { background: linear-gradient(140deg, #FFE7D3, #FFD1AE); }
 .w-img:not([style*="background-image"]) .w-img-empty { color: var(--brand); }
 .wm-tile.noimg .wm-photo.w-img .w-img-empty { place-items: center end; padding: 0 16px 50px; }
+
+/* Ecran de demarrage : carre blanc autour du logo (plus d'aplat orange) */
+.w-splash-logo { background: #FFFFFF !important; }
+.w-splash-logo img { object-fit: contain !important; padding: 12px; box-sizing: border-box; }
