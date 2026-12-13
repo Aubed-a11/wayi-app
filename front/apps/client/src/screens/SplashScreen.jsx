@@ -13,7 +13,7 @@ export default function SplashScreen() {
 
   return (
     <div className="w-splash">
-      <div className="w-splash-logo"><img src="/icon-512.png" alt="WAYI" /></div>
+      <div className="w-splash-logo"><img src="/logo.png" alt="WAYI" /></div>
       <p>Le goût livré,<br />la qualité certifiée</p>
     </div>
   );
