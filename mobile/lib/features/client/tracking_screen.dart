@@ -9,6 +9,7 @@ import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/ui.dart';
 import '../../models/models.dart';
+import 'fedapay_screen.dart';
 import 'kkiapay_screen.dart';
 import 'map_widgets.dart';
 
@@ -120,6 +121,22 @@ class _TrackingScreenState extends State<TrackingScreen> {
     try {
       final r = await Api.instance.post('/payments/manual-claim', {'orderId': widget.orderId, 'reference': ref.text.trim()});
       if (mounted) toast(context, (r['message'] ?? 'Merci !').toString());
+      _load();
+    } on ApiException catch (e) {
+      if (mounted) toast(context, e.message);
+    }
+  }
+
+  Future<void> _payFedapay() async {
+    try {
+      var url = asStr(_o?['paymentUrl']);
+      if (url.isEmpty) {
+        final p = await Api.instance.post('/payments/initiate', {'orderId': widget.orderId, 'method': asStr(_o?['paymentMethod'], 'mtn_momo'), 'amount': _o?['total'], 'phone': asStr(_o?['paymentFromPhone'])});
+        url = asStr(p['url']);
+      }
+      if (url.isEmpty || !mounted) return;
+      final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => FedapayScreen(orderId: widget.orderId, url: url)));
+      if (ok == true && mounted) toast(context, 'Paiement reçu, merci !');
       _load();
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message);
@@ -248,6 +265,12 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 Notice('Envoie ${fcfa(asNum(o['total']))} au ${asStr(o['paymentTo'])} (${asStr(o['paymentPayeeName'])}) puis confirme ici.', error: false),
                 const SizedBox(height: 10),
                 PrimaryButton(label: "J'ai envoyé l'argent", dark: false, onPressed: _claimManual),
+                const SizedBox(height: 18),
+              ],
+              if (payStatus == 'awaiting_payment' && asStr(o['paymentProvider']) == 'fedapay') ...[
+                const Notice("Ta commande attend le paiement pour partir au restaurant.", error: false),
+                const SizedBox(height: 10),
+                PrimaryButton(label: 'Payer maintenant', dark: false, onPressed: _payFedapay),
                 const SizedBox(height: 18),
               ],
               if (payStatus == 'awaiting_payment' && asStr(o['paymentProvider']) == 'kkiapay') ...[

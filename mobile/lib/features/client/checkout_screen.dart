@@ -9,6 +9,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/ui.dart';
 import '../../state/cart.dart';
+import 'fedapay_screen.dart';
 import 'kkiapay_screen.dart';
 import 'map_widgets.dart';
 import 'tracking_screen.dart';
@@ -71,7 +72,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _mode = (d['mode'] ?? 'test').toString();
       _kkiapay = (d['kkiapay'] as Map?)?.cast<String, dynamic>();
       // Carte : seulement via la fenetre Kkiapay
-      list.removeWhere((m) => m['id'] == 'card' && _mode != 'kkiapay');
+      list.removeWhere((m) => m['id'] == 'card' && _mode != 'kkiapay' && _mode != 'fedapay');
       list.removeWhere((m) => m['id'] == 'orange');
       setState(() => _methods = list);
     } catch (_) {
@@ -152,7 +153,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             }
             throw ApiException("${e.message} Ta commande n'a pas été envoyée : réessaie ou choisis les espèces.", e.status);
           }
-          if (pay['widget'] == true || _mode == 'kkiapay') {
+          if (pay['redirect'] == true && pay['url'] != null) {
+            if (!mounted) return;
+            final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+              builder: (_) => FedapayScreen(orderId: o['id'].toString(), url: pay['url'].toString()),
+            ));
+            message = ok == true ? 'Paiement reçu, ta commande part au restaurant.' : "Commande enregistrée : règle le paiement depuis le suivi pour qu'elle parte.";
+          } else if (pay['widget'] == true || _mode == 'kkiapay') {
             if (!mounted) return;
             final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
               builder: (_) => KkiapayScreen(
