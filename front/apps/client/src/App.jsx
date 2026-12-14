@@ -6,6 +6,8 @@ import WelcomeScreen from './screens/WelcomeScreen';
 import HomeScreen    from './screens/HomeScreen';
 import { lazy, Suspense, useEffect } from 'react';
 import { setBackHandler } from './lib/native';
+import toast from 'react-hot-toast';
+import { ordersAPI, paymentsAPI } from './api';
 
 // Ecrans secondaires charges a la demande : l'accueil s'affiche plus vite.
 // Ils sont precharges en arriere-plan juste apres le premier affichage.
@@ -58,6 +60,26 @@ export default function App() {
       return true;
     });
   }, [state.screen, dispatch]);
+  // Retour de la page de paiement FedaPay (?paiement=<commande>) : verification puis suivi de la commande
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const orderId = params.get('paiement');
+    if (!orderId || !state.token) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    (async () => {
+      try {
+        await paymentsAPI.verify({ orderId });
+        toast.success('Paiement reçu, ta commande part au restaurant.', { duration: 5000 });
+      } catch (e) {
+        toast(e.response?.data?.error || "Paiement pas encore confirmé. Tu peux vérifier depuis le suivi.", { duration: 6000 });
+      }
+      try {
+        const { data } = await ordersAPI.get(orderId);
+        const o = data?.order || data;
+        if (o?.id) { dispatch({ type: 'SET_ACTIVE_ORDERS', payload: [o] }); dispatch({ type: 'NAVIGATE', payload: 'track' }); }
+      } catch { /* commande introuvable : on reste sur l'accueil */ }
+    })();
+  }, [state.token, dispatch]);
   useEffect(() => {
     const t = setTimeout(() => Object.values(loaders).forEach(l => l().catch(() => {})), 1500);
     return () => clearTimeout(t);
