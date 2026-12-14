@@ -23,8 +23,9 @@ const RESTAURANT = {
   prepTime: '25-35',
   // Formule du contrat de partenariat (article 4)
   plan: 'ahossi',
-  // 4 plats en ligne par semaine, puis les 4 suivants chaque lundi (rotation sur les 15)
-  weeklyDishes: 4,
+  // 8 plats en ligne par semaine, au moins un par rubrique (rotation sur les 15 chaque lundi)
+  weeklyDishes: 8,
+  rotationBalanced: true,
   // Ordre de passage : chaque semaine melange plats en sauce, grillades et douceurs
   rotationOrder: ['poulet-yassa', 'sauce-arachide', 'poulet-bicyclette', 'degue-raisin',
     'poulet-kedjenou', 'sauce-gombo', 'poisson-grille', 'jus-gingembre',
