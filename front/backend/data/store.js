@@ -549,6 +549,43 @@ function removeGuedaliaHistoryOnce() {
   console.log(`[Store] Historique Guedalia efface : ${o} commande(s), ${r} recu(s), ${v} avis, ${c} appel(s).`);
 }
 
+// Retour de Guedalia demande le 14/12/2026 : remet la fiche, les 15 plats
+// (avec leurs nouvelles photos), le compte de l'espace restaurant (meme e-mail,
+// meme mot de passe qu'avant) et la formule Ahossi, 4 plats par semaine.
+// S'execute une seule fois ; les modifications faites ensuite ne sont jamais ecrasees.
+function restoreGuedaliaOnce(RESTAURANT, DISHES, ACCOUNT) {
+  const KEY = 'retour-guedalia-2026-12-14';
+  if (cleanupsDone.includes(KEY)) return;
+  if (!restaurants.find(r => r.id === RESTAURANT.id)) {
+    restaurants.push({ icon: 'utensils', rating: null, verified: true, priorityScore: 60, momoMtn: null, momoMoov: null,
+      createdAt: new Date().toISOString(), ...RESTAURANT, oldTaglines: undefined, oldPositions: undefined, plan: undefined, menuVersion: undefined });
+  }
+  let n = 0;
+  for (const d of DISHES) {
+    const old = dishes.find(x => x.id === d.id);
+    if (old) { old.image = d.image; continue; }
+    dishes.push({ icon: 'utensils', characteristics: '', advantages: '', benefits: '', ...d, since: undefined });
+    n++;
+  }
+  let m = merchants.find(x => x.restaurantId === RESTAURANT.id || x.email === ACCOUNT.email);
+  if (!m) {
+    m = { id: ACCOUNT.id, role: 'merchant', restaurantId: RESTAURANT.id, name: ACCOUNT.name, email: ACCOUNT.email,
+      phone: null, password: ACCOUNT.passwordHash,
+      stats: { monthlyOrders: 0, monthlyRevenue: 0, totalOrders: 0, totalRevenue: 0 },
+      createdAt: new Date().toISOString() };
+    merchants.push(m);
+  }
+  m.suspended = false;
+  const plan = PLATFORM_CONFIG.subscriptionPlans[RESTAURANT.plan];
+  if (plan) {
+    m.subscription = { plan: RESTAURANT.plan, monthlyFee: plan.price, active: true, since: new Date().toISOString() };
+    const r = restaurants.find(x => x.id === RESTAURANT.id);
+    if (r) r.priorityScore = 50 + plan.priority * 10;
+  }
+  cleanupsDone.push(KEY);
+  console.log(`[Store] Guedalia remis sur la plateforme : ${n} plat(s), compte ${ACCOUNT.email}, formule ${RESTAURANT.plan}.`);
+}
+
 // Restaurants et plats fictifs (menu de demonstration) : retires des donnees au demarrage.
 // Les commandes passees restent dans l'historique.
 function purgeDemoRestaurants() {
@@ -682,8 +719,8 @@ function seedPartners() {
   let added = 0;
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.js'))) {
     const { RESTAURANT, DISHES, ACCOUNT } = require(path.join(dir, f));
-    // Restaurants retires de la plateforme : jamais remis (l'ancien fichier peut rester sur le serveur)
-    if (['resto-guedalia'].includes(RESTAURANT.id)) continue;
+    // Restaurant retire puis remis sur la plateforme : retour unique (fiche, plats, compte, formule)
+    if (RESTAURANT.id === 'resto-guedalia') restoreGuedaliaOnce(RESTAURANT, DISHES, ACCOUNT);
     const known = restaurants.find(r => r.id === RESTAURANT.id);
     // Compte de l'espace restaurant, cree une seule fois
     const accKey = `compte:${RESTAURANT.id}`;
