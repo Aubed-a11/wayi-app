@@ -69,7 +69,9 @@ jobs:
           # Reglages a ecrire dans le .env du serveur (seulement ceux fournis en secret)
           : > reglages.env
           for k in FEDAPAY_SECRET_KEY FEDAPAY_PUBLIC_KEY FEDAPAY_SANDBOX KKIAPAY_PUBLIC_KEY KKIAPAY_PRIVATE_KEY KKIAPAY_SECRET KKIAPAY_WEBHOOK_SECRET KKIAPAY_SANDBOX SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS EMAIL_FROM; do
-            v="${!k}"; if [ -n "$v" ]; then printf '%s=%s\n' "$k" "$v" >> reglages.env; fi
+            # espaces et retours a la ligne colles par erreur avec la valeur : retires
+            v="$(printf '%s' "${!k}" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            if [ -n "$v" ]; then printf '%s=%s\n' "$k" "$v" >> reglages.env; fi
           done
           if [ -s reglages.env ]; then echo "Reglages fournis : $(cut -d= -f1 reglages.env | tr '\n' ' ')"; fi
           REGLAGES=$(base64 -w0 reglages.env)
@@ -97,6 +99,8 @@ jobs:
           # Adresse publique du serveur, utilisee pour les notifications de paiement (webhook Kkiapay)
           grep -q '^WEBHOOK_BASE_URL=' .env || printf '\nWEBHOOK_BASE_URL=https://api.wayibenin.com\n' >> .env
           chmod 600 .env
+          # Controle (sans afficher la cle) : type de cle FedaPay presente dans le .env
+          if grep -q '^FEDAPAY_SECRET_KEY=sk_' .env; then echo "FedaPay : cle secrete presente ($(sed -n 's/^FEDAPAY_SECRET_KEY=\(sk_[a-z]*\)_.*/\1/p' .env))"; else echo "FedaPay : cle secrete absente ou ne commencant pas par sk_"; fi
           npm install --omit=dev --no-audit --no-fund --silent
           chown -R wayi:wayi "$B"
           wayi-pm2 restart wayi-backend
