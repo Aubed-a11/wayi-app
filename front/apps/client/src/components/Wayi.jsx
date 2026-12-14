@@ -25,7 +25,7 @@ export const toCartItem = (dish) => ({
 
 export function DishImg({ src, className = '', style, iconSize = 28 }) {
   return (
-    <div className={`w-img ${className}`} style={{ ...(src ? { backgroundImage: `url("${src}")` } : {}), ...style }}>
+    <div className={`w-img${src ? ' pic' : ''} ${className}`} style={{ ...(src ? { '--img': `url("${src}")` } : {}), ...style }}>
       {!src && <span className="w-img-empty"><UtensilsCrossed size={iconSize} strokeWidth={1.6} aria-hidden="true" /></span>}
     </div>
   );

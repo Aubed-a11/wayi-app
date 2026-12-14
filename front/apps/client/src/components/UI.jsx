@@ -102,9 +102,7 @@ export function DishCard({ dish, onClick, onAdd, isFavorite, onToggleFavorite })
   const taste = dish.taste && TASTE_META[dish.taste];
   return (
     <div className="shop-card" onClick={() => onClick(dish)}>
-      <div className={`shop-card-hero${dish.image ? ' has-img' : ` ${tintOf(dish)}`}`} style={dish.image ? {
-        backgroundImage: `url("${dish.image}")`, backgroundSize: 'cover', backgroundPosition: 'center',
-      } : undefined}>
+      <div className={`shop-card-hero${dish.image ? ' has-img pic' : ` ${tintOf(dish)}`}`} style={dish.image ? { '--img': `url("${dish.image}")` } : undefined}>
         {!dish.image && <span className="hero-initial">{(dish.name || 'W').trim().charAt(0).toUpperCase()}</span>}
         {taste && (
           <span className="chip taste-chip" style={{ background: taste.color }}>{taste.label}</span>
@@ -219,8 +217,8 @@ export function DishMini({ dish, onClick, onAdd, isFavorite, onToggleFavorite })
   return (
     <div className="mini-card" onClick={() => onClick(dish)}>
       <div
-        className={`mini-hero${dish.image ? ' has-img' : ` ${tintOf(dish)}`}`}
-        style={dish.image ? { backgroundImage: `url("${dish.image}")` } : undefined}
+        className={`mini-hero${dish.image ? ' has-img pic' : ` ${tintOf(dish)}`}`}
+        style={dish.image ? { '--img': `url("${dish.image}")` } : undefined}
       >
         {!dish.image && <span className="hero-initial" style={{ fontSize: 120, right: -2, bottom: -22 }}>{(dish.name || 'W').trim().charAt(0).toUpperCase()}</span>}
         {dish.label && <DishLabel dish={dish} className="mini-label" />}
