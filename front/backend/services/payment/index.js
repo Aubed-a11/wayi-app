@@ -4,6 +4,7 @@
 // ============================================================
 const axios = require('axios');
 const { v4: uuidv4 } = require('uuid');
+const fedapay = require('./fedapay');
 
 // ── CONFIG ───────────────────────────────────────────────────
 const config = {
@@ -58,11 +59,12 @@ function kkiapaySandbox() { return config.kkiapay.sandbox; }
 //            la réception dans l'admin. Aucune clé d'agrégateur nécessaire, mais confirmation humaine.
 function manualNumbers() {
   return {
-    mtn_momo: process.env.WAYI_MTN_NUMBER || '+2290142436387',
+    mtn_momo: process.env.WAYI_MTN_NUMBER || '+2290196023078',
     moov:     process.env.WAYI_MOOV_NUMBER || '+2290194805026',
   };
 }
 function paymentMode() {
+  if (fedapay.hasFedapayKeys()) return 'fedapay';
   if (hasKkiapayKeys()) return 'kkiapay';
   if (process.env.ALLOW_SIMULATED_PAYMENTS === '1' || process.env.NODE_ENV !== 'production') return 'test';
   if (process.env.DISABLE_MANUAL_MOMO !== '1' && (manualNumbers().mtn_momo || manualNumbers().moov)) return 'manual';
@@ -73,7 +75,7 @@ function methodAvailable(id) {
   const mode = paymentMode();
   if (id === 'cash') return true;
   if (mode === 'test') return true;
-  if (mode === 'kkiapay') return id === 'mtn_momo' || id === 'moov' || id === 'card';
+  if (mode === 'kkiapay' || mode === 'fedapay') return id === 'mtn_momo' || id === 'moov' || id === 'card';
   if (mode === 'manual') return (id === 'mtn_momo' || id === 'moov') && !!manualNumbers()[id];
   return false;
 }
@@ -290,8 +292,12 @@ function simulatePayment({ amount, phone, method, orderId, provider }) {
  * Initier un paiement selon la méthode choisie
  * Point d'entrée principal pour toute transaction Wayi
  */
-async function initiatePayment({ method, amount, phone, orderId, callbackUrl }) {
+async function initiatePayment({ method, amount, phone, orderId, callbackUrl, customer }) {
   console.log(`[Payment] Initiating ${method} | ${amount} XOF | Order: ${orderId}`);
+  // FedaPay configure : MTN MoMo, Moov Money et carte passent par la page de paiement FedaPay
+  if (paymentMode() === 'fedapay' && ['mtn_momo', 'moov', 'card'].includes(method)) {
+    return fedapay.createFedapayPayment({ amount, orderId, customer: { ...(customer || {}), phone: phone || customer?.phone } });
+  }
 
   switch (method) {
     case 'mtn_momo':
@@ -323,6 +329,7 @@ async function initiatePayment({ method, amount, phone, orderId, callbackUrl }) 
  * Vérifier le statut d'un paiement
  */
 async function verifyPayment({ provider, transactionId }) {
+  if (provider === 'fedapay') return fedapay.getFedapayTransaction(transactionId);
   if (provider === 'kkiapay') return verifyKkiapayPayment(transactionId);
   if (transactionId?.startsWith('CASH-')) {
     return { success: true, status: 'success', transactionId, verified: true };
@@ -358,4 +365,5 @@ module.exports = {
   initiateMtnMomoPayment, initiateMovPayment,
   initiateOrangeMoneyPayment, initiateQosicPayment,
   PAYMENT_METHODS, paymentMode, manualNumbers, methodAvailable, kkiapaySandbox,
+  fedapaySandbox: () => fedapay.fedapayConfig().sandbox,
 };
