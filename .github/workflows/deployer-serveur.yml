@@ -76,8 +76,11 @@ jobs:
           done
           if [ -s reglages.env ]; then echo "Reglages fournis : $(cut -d= -f1 reglages.env | tr '\n' ' ')"; fi
           REGLAGES=$(base64 -w0 reglages.env)
-          sshpass -e ssh -o StrictHostKeyChecking=accept-new root@$HOST bash -s -- "$CLAUDE_KEY" "$REGLAGES" <<'SCRIPT'
+          sshpass -e ssh -o StrictHostKeyChecking=accept-new root@$HOST bash -s -- "k$CLAUDE_KEY" "r$REGLAGES" <<'SCRIPT'
           set -e
+          # ssh colle les arguments : un argument vide disparaissait et decalait les suivants.
+          # Chaque argument porte donc un prefixe (k / r) retire ici.
+          set -- "${1#k}" "${2#r}"
           B=/home/wayi/wayi-backend
           cp -r "$B" "$B.sauvegarde-$(date +%Y%m%d-%H%M)"
           cd "$B"
@@ -99,6 +102,14 @@ jobs:
           grep -q '^PUBLIC_API_URL=' .env || printf '\nPUBLIC_API_URL=https://api.wayibenin.com\n' >> .env
           # Adresse publique du serveur, utilisee pour les notifications de paiement (webhook Kkiapay)
           grep -q '^WEBHOOK_BASE_URL=' .env || printf '\nWEBHOOK_BASE_URL=https://api.wayibenin.com\n' >> .env
+          # Cle Claude abimee par l'ancien decalage d'arguments : reprise depuis la derniere sauvegarde saine
+          if ! grep -q '^ANTHROPIC_API_KEY=sk-ant' .env; then
+            for d in $(ls -dt /home/wayi/wayi-backend.sauvegarde-* 2>/dev/null); do
+              l=$(grep '^ANTHROPIC_API_KEY=sk-ant' "$d/.env" 2>/dev/null | tail -1 || true)
+              if [ -n "$l" ]; then sed -i '/^ANTHROPIC_API_KEY=/d' .env; printf '%s\n' "$l" >> .env; echo "Cle Claude reprise depuis $d"; break; fi
+            done
+          fi
+          if grep -q '^ANTHROPIC_API_KEY=sk-ant' .env; then echo "Cle Claude : presente"; else echo "Cle Claude : absente"; fi
           chmod 600 .env
           # Controle (sans afficher la cle) : type de cle FedaPay presente dans le .env
           if grep -q '^FEDAPAY_SECRET_KEY=sk_' .env; then echo "FedaPay : cle secrete presente ($(sed -n 's/^FEDAPAY_SECRET_KEY=\(sk_[a-z]*\)_.*/\1/p' .env))"; else echo "FedaPay : cle secrete absente ou ne commencant pas par sk_"; fi
