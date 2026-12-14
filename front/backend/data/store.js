@@ -135,9 +135,35 @@ function rotationFor(restaurant, idx = weekIndex()) {
   }
   const n = Number(restaurant.weeklyDishes) || 0;
   if (!n || all.length <= n) return new Set(all.map(d => d.id));
+  if (restaurant.rotationBalanced) return balancedRotation(all, n, idx);
   const start = ((idx * n) % all.length + all.length) % all.length;
   const ids = new Set();
   for (let k = 0; k < n; k++) ids.add(all[(start + k) % all.length].id);
+  return ids;
+}
+// Rotation equilibree : chaque rubrique (plats, grillades, douceurs, boissons...) garde
+// au moins un plat en ligne chaque semaine ; le reste est reparti selon la taille des rubriques.
+// Chaque rubrique tourne sur elle-meme, semaine apres semaine.
+function rotationGroup(d) { return d.category === 'boissons' ? 'boissons' : d.taste === 'sucre' ? 'douceurs' : (d.category || 'plats_locaux'); }
+function balancedRotation(all, n, idx) {
+  const groups = new Map();
+  for (const d of all) { const g = rotationGroup(d); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(d); }
+  const list = [...groups.values()];
+  const quota = list.map(() => 1);
+  let left = Math.max(0, n - list.length);
+  while (left > 0) {
+    // une place de plus pour la rubrique la moins servie par rapport a sa taille
+    let best = -1, bestScore = Infinity;
+    list.forEach((g, i) => { if (quota[i] < g.length) { const sc = quota[i] / g.length; if (sc < bestScore) { bestScore = sc; best = i; } } });
+    if (best < 0) break;
+    quota[best]++; left--;
+  }
+  const ids = new Set();
+  list.forEach((g, i) => {
+    const q = Math.min(quota[i], g.length);
+    const start = ((idx * q) % g.length + g.length) % g.length;
+    for (let k = 0; k < q; k++) ids.add(g[(start + k) % g.length].id);
+  });
   return ids;
 }
 // Plat visible par les clients cette semaine ?
@@ -586,6 +612,19 @@ function restoreGuedaliaOnce(RESTAURANT, DISHES, ACCOUNT) {
   console.log(`[Store] Guedalia remis sur la plateforme : ${n} plat(s), compte ${ACCOUNT.email}, formule ${RESTAURANT.plan}.`);
 }
 
+// Guedalia, seul restaurant en ligne pour le moment : 8 plats par semaine,
+// au moins un dans chaque rubrique (demande du 14/12/2026)
+function guedaliaPlusDePlatsOnce() {
+  const KEY = 'guedalia-8-plats-2026-12-14';
+  if (cleanupsDone.includes(KEY)) return;
+  const r = restaurants.find(x => x.id === 'resto-guedalia');
+  if (!r) return;
+  r.weeklyDishes = 8;
+  r.rotationBalanced = true;
+  cleanupsDone.push(KEY);
+  console.log('[Store] Guedalia : 8 plats par semaine, au moins un par rubrique.');
+}
+
 // Restaurants et plats fictifs (menu de demonstration) : retires des donnees au demarrage.
 // Les commandes passees restent dans l'historique.
 function purgeDemoRestaurants() {
@@ -720,7 +759,7 @@ function seedPartners() {
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.js'))) {
     const { RESTAURANT, DISHES, ACCOUNT } = require(path.join(dir, f));
     // Restaurant retire puis remis sur la plateforme : retour unique (fiche, plats, compte, formule)
-    if (RESTAURANT.id === 'resto-guedalia') restoreGuedaliaOnce(RESTAURANT, DISHES, ACCOUNT);
+    if (RESTAURANT.id === 'resto-guedalia') { restoreGuedaliaOnce(RESTAURANT, DISHES, ACCOUNT); guedaliaPlusDePlatsOnce(); }
     const known = restaurants.find(r => r.id === RESTAURANT.id);
     // Compte de l'espace restaurant, cree une seule fois
     const accKey = `compte:${RESTAURANT.id}`;
