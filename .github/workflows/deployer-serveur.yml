@@ -72,6 +72,7 @@ jobs:
             # espaces et retours a la ligne colles par erreur avec la valeur : retires
             v="$(printf '%s' "${!k}" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
             if [ -n "$v" ]; then printf '%s=%s\n' "$k" "$v" >> reglages.env; fi
+            if [ "$k" = FEDAPAY_SECRET_KEY ]; then echo "Diagnostic FedaPay : debut=[${v:0:3}] longueur=${#v}"; fi
           done
           if [ -s reglages.env ]; then echo "Reglages fournis : $(cut -d= -f1 reglages.env | tr '\n' ' ')"; fi
           REGLAGES=$(base64 -w0 reglages.env)
