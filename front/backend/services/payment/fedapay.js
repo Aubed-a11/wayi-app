@@ -16,14 +16,14 @@ const axios = require('axios');
 const bad = (v) => !v || /^(demo_|your_)/.test(v);
 
 function fedapayConfig() {
-  const secret = process.env.FEDAPAY_SECRET_KEY || '';
+  const secret = (process.env.FEDAPAY_SECRET_KEY || '').trim();
   // Mode deduit de la cle si FEDAPAY_SANDBOX n'est pas precise
-  const sandbox = process.env.FEDAPAY_SANDBOX
-    ? process.env.FEDAPAY_SANDBOX !== 'false'
+  const sandbox = (process.env.FEDAPAY_SANDBOX || '').trim()
+    ? process.env.FEDAPAY_SANDBOX.trim() !== 'false'
     : !/^sk_live_/.test(secret);
   return {
     secret,
-    publicKey: process.env.FEDAPAY_PUBLIC_KEY || '',
+    publicKey: (process.env.FEDAPAY_PUBLIC_KEY || '').trim(),
     sandbox,
     host: process.env.FEDAPAY_API_HOST || (sandbox ? 'https://sandbox-api.fedapay.com' : 'https://api.fedapay.com'),
     site: (process.env.PUBLIC_SITE_URL || 'https://www.wayibenin.com').replace(/\/$/, ''),
