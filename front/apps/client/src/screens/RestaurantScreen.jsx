@@ -95,7 +95,7 @@ export default function RestaurantScreen() {
                 <div className="rs-stars-track">
                   {stars.map((d, i) => (
                     <div key={d.id} className="rs-star" onClick={() => open(d)}>
-                      <div className="rs-star-img" style={d.image ? { backgroundImage: `url("${d.image}")` } : undefined}>
+                      <div className={`rs-star-img${d.image ? ' pic' : ''}`} style={d.image ? { '--img': `url("${d.image}")` } : undefined}>
                         <span className="rs-star-rank">{i === 0 ? 'Le plat signature' : 'Très demandé'}</span>
                         <Stepper d={d} light />
                       </div>
@@ -131,7 +131,7 @@ export default function RestaurantScreen() {
                         {side && <span className="rs-side">Accompagnement au choix</span>}
                         <span className="rs-price">{fcfa(d.price)}</span>
                       </div>
-                      <div className="rs-row-img" style={d.image ? { backgroundImage: `url("${d.image}")` } : undefined}>
+                      <div className={`rs-row-img${d.image ? ' pic' : ''}`} style={d.image ? { '--img': `url("${d.image}")` } : undefined}>
                         <Stepper d={d} />
                       </div>
                     </div>
