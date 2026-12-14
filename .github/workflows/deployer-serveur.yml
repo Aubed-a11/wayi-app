@@ -89,6 +89,8 @@ jobs:
             rm -f /tmp/reglages.env
           fi
           grep -q '^PUBLIC_API_URL=' .env || printf '\nPUBLIC_API_URL=https://api.wayibenin.com\n' >> .env
+          # Adresse publique du serveur, utilisee pour les notifications de paiement (webhook Kkiapay)
+          grep -q '^WEBHOOK_BASE_URL=' .env || printf '\nWEBHOOK_BASE_URL=https://api.wayibenin.com\n' >> .env
           chmod 600 .env
           npm install --omit=dev --no-audit --no-fund --silent
           chown -R wayi:wayi "$B"
