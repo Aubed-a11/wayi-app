@@ -95,46 +95,37 @@ export function MenuCard({ dish, onOpen, onAdd }) {
 const PERIOD_LABEL = { petit_dejeuner: 'Petit-déj', dejeuner: 'Déjeuner', gouter: 'Goûter', diner: 'Dîner' };
 const prepLabel = (dish) => dish.restaurant?.prepTime ? `${dish.restaurant.prepTime} min` : "Aujourd'hui";
 
-// Carte de la semaine : un plat vedette en grand, puis les autres en photos pleine carte
+// Carte de la semaine : chaque plat dans une carte pleine largeur, photo bien cadree
+// (assiette entiere, sans zoom) et infos en dessous. Le premier plat est mis en avant.
 export function WeekMenu({ dishes, onOpen, onAdd, heroLabel = 'Le plat du moment' }) {
   if (!dishes.length) return null;
-  const [hero, ...rest] = dishes;
   return (
     <div className="wm">
-      <div className={`wm-hero${hero.image ? '' : ' noimg'}`} onClick={() => onOpen(hero)}>
-        <DishImg src={hero.image} className="wm-photo" iconSize={120} />
-        <div className="wm-shade" />
-        <span className="wm-chip">{heroLabel}</span>
-        <div className="wm-hero-txt">
-          <h3>{hero.name}</h3>
-          {hero.desc && <p>{hero.desc}</p>}
-          <div className="wm-hero-foot">
-            <span className="wm-price">{fcfa(hero.price)}</span>
-            <span className="wm-time"><Clock size={13} aria-hidden="true" /> {prepLabel(hero)}</span>
-            <button className="wm-add lg" onClick={e => { e.stopPropagation(); onAdd(hero); }} aria-label={`Ajouter ${hero.name}`}>
-              <Plus size={22} strokeWidth={2.6} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </div>
-      {rest.length > 0 && (
-        <div className="wm-tiles">
-          {rest.map((d, i) => (
-            <div key={d.id} className={`wm-tile${rest.length % 2 === 1 && i === rest.length - 1 ? ' wide' : ''}${d.image ? '' : ' noimg'}`} onClick={() => onOpen(d)}>
-              <DishImg src={d.image} className="wm-photo" iconSize={78} />
-              <div className="wm-shade" />
-              {PERIOD_LABEL[d.period] && <span className="wm-chip sm">{PERIOD_LABEL[d.period]}</span>}
-              <button className="wm-add" onClick={e => { e.stopPropagation(); onAdd(d); }} aria-label={`Ajouter ${d.name}`}>
-                <Plus size={18} strokeWidth={2.6} aria-hidden="true" />
-              </button>
-              <div className="wm-tile-txt">
-                <b>{d.name}</b>
-                <span className="wm-price sm">{fcfa(d.price)}</span>
-              </div>
+      {dishes.map((d, i) => {
+        const hero = i === 0;
+        const chip = hero ? heroLabel : PERIOD_LABEL[d.period];
+        return (
+          <div key={d.id} className={`wm-card${hero ? ' hero' : ''}${d.image ? '' : ' noimg'}`} onClick={() => onOpen(d)}>
+            <div className="wm-pic">
+              <DishImg src={d.image} className="wm-photo" iconSize={hero ? 90 : 64} />
+              {chip && <span className={`wm-chip${hero ? '' : ' sm'}`}>{chip}</span>}
             </div>
-          ))}
-        </div>
-      )}
+            <div className="wm-body">
+              <div className="wm-txt">
+                <b>{d.name}</b>
+                {hero && d.desc && <p>{d.desc}</p>}
+                <div className="wm-meta">
+                  <span className="wm-price">{fcfa(d.price)}</span>
+                  <span className="wm-time"><Clock size={13} aria-hidden="true" /> {prepLabel(d)}</span>
+                </div>
+              </div>
+              <button className={`wm-add${hero ? ' lg' : ''}`} onClick={e => { e.stopPropagation(); onAdd(d); }} aria-label={`Ajouter ${d.name}`}>
+                <Plus size={hero ? 22 : 18} strokeWidth={2.6} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
