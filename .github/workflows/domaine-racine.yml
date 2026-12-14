@@ -1,0 +1,61 @@
+# Rend le site client accessible sur https://wayibenin.com (sans www),
+# en redirigeant vers https://www.wayibenin.com (projet Vercel wayi-client).
+# Lancement : automatique quand ce fichier change, ou Actions > "Domaine racine wayibenin.com" > Run workflow.
+name: Domaine racine wayibenin.com
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/domaine-racine.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  domaine:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      SCOPE: ${{ vars.VERCEL_SCOPE || 'aubed-a11s-projects' }}
+      API: https://api.vercel.com
+    steps:
+      - name: DNS actuel
+        run: |
+          echo "== Serveurs DNS"; dig +short NS wayibenin.com
+          for d in wayibenin.com www.wayibenin.com; do
+            echo "== $d (A)"; dig +short A $d
+            echo "== $d (CNAME)"; dig +short CNAME $d
+          done
+
+      - name: Ajouter wayibenin.com au projet wayi-client (redirection vers www)
+        run: |
+          H="Authorization: Bearer $VERCEL_TOKEN"
+          BODY='{"name":"wayibenin.com","redirect":"www.wayibenin.com","redirectStatusCode":308}'
+          code=$(curl -s -o r.json -w '%{http_code}' -X POST -H "$H" -H 'Content-Type: application/json' \
+            "$API/v10/projects/wayi-client/domains?slug=$SCOPE" -d "$BODY")
+          echo "Ajout : HTTP $code"; cat r.json; echo
+          if [ "$code" != "200" ]; then
+            code=$(curl -s -o r.json -w '%{http_code}' -X PATCH -H "$H" -H 'Content-Type: application/json' \
+              "$API/v9/projects/wayi-client/domains/wayibenin.com?slug=$SCOPE" \
+              -d '{"redirect":"www.wayibenin.com","redirectStatusCode":308}')
+            echo "Mise a jour : HTTP $code"; cat r.json; echo
+          fi
+          echo "== Domaines du projet"
+          curl -s -H "$H" "$API/v9/projects/wayi-client/domains?slug=$SCOPE" | head -c 2000; echo
+
+      - name: Configuration DNS attendue par Vercel
+        run: |
+          H="Authorization: Bearer $VERCEL_TOKEN"
+          for d in wayibenin.com www.wayibenin.com; do
+            echo "== $d"
+            curl -s -H "$H" "$API/v6/domains/$d/config?slug=$SCOPE"; echo
+          done
+
+      - name: Verifier
+        run: |
+          sleep 15
+          for u in http://wayibenin.com https://wayibenin.com https://www.wayibenin.com; do
+            echo "== $u"
+            curl -s -o /dev/null -m 20 -w 'HTTP %{http_code} -> %{redirect_url}\n' "$u" || echo "injoignable"
+          done

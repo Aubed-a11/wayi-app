@@ -1,0 +1,37 @@
+# Surveille la disponibilite de WAYI toutes les 30 minutes.
+# Si un service ne repond plus, l'execution echoue et GitHub envoie un e-mail au proprietaire du depot.
+name: Surveillance de la disponibilite WAYI
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tester les sites et l'API
+        run: |
+          echec=0
+          verifier() {
+            nom="$1"; url="$2"
+            for essai in 1 2 3; do
+              code=$(curl -s -o /dev/null -L -m 20 -w '%{http_code}' "$url" || echo 000)
+              t=$(curl -s -o /dev/null -L -m 20 -w '%{time_total}' "$url" || echo -)
+              if [ "$code" -ge 200 ] && [ "$code" -lt 400 ]; then
+                echo "OK     $nom ($url) : HTTP $code en ${t}s"; return 0
+              fi
+              sleep 10
+            done
+            echo "ECHEC  $nom ($url) : HTTP $code"; echec=1
+          }
+          verifier "Site client (www)"    https://www.wayibenin.com/
+          verifier "Site client (racine)" https://wayibenin.com/
+          verifier "Administration"       https://admin.wayibenin.com/
+          verifier "Application livreur"  https://driver.wayibenin.com/
+          verifier "API"                  https://api.wayibenin.com/health
+          exit $echec
