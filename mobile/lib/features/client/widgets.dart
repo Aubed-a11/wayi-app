@@ -126,7 +126,8 @@ class PhotoTile extends StatelessWidget {
       );
 }
 
-/// Carte de la semaine : plat vedette puis les autres en photos, deux par ligne
+/// Carte de la semaine : un plat par carte, photo pleine largeur bien cadree
+/// (assiette entiere, format 2,2 x 1) et nom, description, prix en dessous
 class WeekMenu extends StatelessWidget {
   final List<Dish> dishes;
   final String heroTag;
@@ -135,23 +136,68 @@ class WeekMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (dishes.isEmpty) return const SizedBox.shrink();
-    final rest = dishes.skip(1).toList();
-    final rows = <Widget>[];
-    for (var i = 0; i < rest.length; i += 2) {
-      final last = i + 1 >= rest.length;
-      rows.add(Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: last
-            ? PhotoTile(dish: rest[i], tag: tagOf(rest[i].period), height: 190, wide: true, tone: i + 1)
-            : Row(children: [
-                Expanded(child: PhotoTile(dish: rest[i], tag: tagOf(rest[i].period), tone: i + 1)),
-                const SizedBox(width: 12),
-                Expanded(child: PhotoTile(dish: rest[i + 1], tag: tagOf(rest[i + 1].period), tone: i + 2)),
-              ]),
-      ));
-    }
-    return Column(children: [FeatureCard(dish: dishes.first, tag: heroTag), ...rows]);
+    return Column(children: [
+      for (var i = 0; i < dishes.length; i++)
+        Padding(
+          padding: EdgeInsets.only(top: i == 0 ? 0 : 14),
+          child: WeekCard(dish: dishes[i], tag: i == 0 ? heroTag : tagOf(dishes[i].period), hero: i == 0, tone: i),
+        ),
+    ]);
   }
+}
+
+class WeekCard extends StatelessWidget {
+  final Dish dish;
+  final String? tag;
+  final bool hero;
+  final int tone;
+  const WeekCard({super.key, required this.dish, this.tag, this.hero = false, this.tone = 0});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () => openDish(context, dish),
+        child: Container(
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22),
+              boxShadow: [BoxShadow(color: const Color(0xFF3C1905).withValues(alpha: 0.12), blurRadius: 26, offset: const Offset(0, 10))]),
+          clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            AspectRatio(
+              aspectRatio: 2.2,
+              child: Stack(children: [
+                Positioned.fill(child: _cover(dish, 0, tone: tone, icon: hero ? 90 : 64, tile: true)),
+                if (tag != null && tag!.isNotEmpty) Positioned(left: 12, top: 12, child: _chip(tag!, small: !hero)),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(dish.name, style: font(size: hero ? 20 : 16, weight: hero ? FontWeight.w800 : FontWeight.w700, height: 1.2), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    if (dish.desc.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(dish.desc, style: font(size: 12.5, weight: FontWeight.w500, color: C.muted, height: 1.4), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    ],
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                        decoration: BoxDecoration(color: const Color(0xFFFFF1E6), borderRadius: BorderRadius.circular(999)),
+                        child: Text(fcfa(dish.price), style: font(size: 13.5, weight: FontWeight.w800, color: C.brandDark)),
+                      ),
+                      const SizedBox(width: 10),
+                      const Icon(Ic.clock, size: 13, color: C.muted),
+                      const SizedBox(width: 4),
+                      Text('${dish.prepTime} min', style: small()),
+                    ]),
+                  ]),
+                ),
+                const SizedBox(width: 10),
+                AddButton(dish: dish, size: hero ? 50 : 40),
+              ]),
+            ),
+          ]),
+        ),
+      );
 }
 
 /// Carte verticale (carrousel) : carte blanche, photo en haut

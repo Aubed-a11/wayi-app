@@ -25,17 +25,25 @@ class _DishScreenState extends State<DishScreen> {
     final d = widget.dish;
     final menu = context.read<Menu>();
     final sameResto = menu.dishes.where((x) => x.restaurantId == d.restaurantId && x.id != d.id).take(6).toList();
-    final h = MediaQuery.of(context).size.height;
+    final w = MediaQuery.of(context).size.width;
+    // Photo du plat entiere, au format des photos (2,2 x 1), sous la barre du haut
+    final photoH = (w - 32) / 2.2;
     return Scaffold(
       body: CustomScrollView(slivers: [
         SliverAppBar(
-          expandedHeight: h * 0.44,
+          expandedHeight: kToolbarHeight + photoH + 10,
           pinned: true,
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           automaticallyImplyLeading: false,
           leadingWidth: 96, leading: Padding(padding: const EdgeInsets.only(left: 10), child: RetourBtn(onTap: () => Navigator.of(context).pop())),
-          flexibleSpace: FlexibleSpaceBar(background: Photo(d.image, radius: 0)),
+          flexibleSpace: FlexibleSpaceBar(
+            background: Container(
+              color: Colors.white,
+              padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + kToolbarHeight, 16, 10),
+              child: Photo(d.image, radius: 22),
+            ),
+          ),
         ),
         SliverToBoxAdapter(
           child: Padding(
