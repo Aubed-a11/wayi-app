@@ -9,6 +9,8 @@
 #   Paiement Kkiapay (MTN MoMo, Moov Money, carte), facultatifs, copies dans le .env du serveur :
 #   KKIAPAY_PUBLIC_KEY, KKIAPAY_PRIVATE_KEY, KKIAPAY_SECRET, KKIAPAY_WEBHOOK_SECRET
 #   KKIAPAY_SANDBOX  true pour les tests (aucun vrai prelevement), false pour l'argent reel
+#   Paiement FedaPay (prioritaire sur Kkiapay s'il est configure) :
+#   FEDAPAY_SECRET_KEY (sk_live_... ou sk_sandbox_...), FEDAPAY_PUBLIC_KEY, FEDAPAY_SANDBOX (false = argent reel)
 #   E-mails (codes d'inscription, mot de passe oublie...), facultatifs, copies dans le .env du serveur :
 #   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS de la boite contact@wayibenin.com, EMAIL_FROM
 name: Deployer le serveur WAYI
@@ -35,6 +37,9 @@ jobs:
       KKIAPAY_SECRET: ${{ secrets.KKIAPAY_SECRET }}
       KKIAPAY_WEBHOOK_SECRET: ${{ secrets.KKIAPAY_WEBHOOK_SECRET }}
       KKIAPAY_SANDBOX: ${{ secrets.KKIAPAY_SANDBOX }}
+      FEDAPAY_SECRET_KEY: ${{ secrets.FEDAPAY_SECRET_KEY }}
+      FEDAPAY_PUBLIC_KEY: ${{ secrets.FEDAPAY_PUBLIC_KEY }}
+      FEDAPAY_SANDBOX: ${{ secrets.FEDAPAY_SANDBOX }}
       SMTP_HOST: ${{ secrets.SMTP_HOST }}
       SMTP_PORT: ${{ secrets.SMTP_PORT }}
       SMTP_USER: ${{ secrets.SMTP_USER }}
@@ -63,7 +68,7 @@ jobs:
         run: |
           # Reglages a ecrire dans le .env du serveur (seulement ceux fournis en secret)
           : > reglages.env
-          for k in KKIAPAY_PUBLIC_KEY KKIAPAY_PRIVATE_KEY KKIAPAY_SECRET KKIAPAY_WEBHOOK_SECRET KKIAPAY_SANDBOX SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS EMAIL_FROM; do
+          for k in FEDAPAY_SECRET_KEY FEDAPAY_PUBLIC_KEY FEDAPAY_SANDBOX KKIAPAY_PUBLIC_KEY KKIAPAY_PRIVATE_KEY KKIAPAY_SECRET KKIAPAY_WEBHOOK_SECRET KKIAPAY_SANDBOX SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS EMAIL_FROM; do
             v="${!k}"; if [ -n "$v" ]; then printf '%s=%s\n' "$k" "$v" >> reglages.env; fi
           done
           if [ -s reglages.env ]; then echo "Reglages fournis : $(cut -d= -f1 reglages.env | tr '\n' ' ')"; fi
