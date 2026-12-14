@@ -52,7 +52,7 @@ export default function CartScreen() {
   }, []);
   const onlineOff = payMode === 'off';
   const manual = payMode === 'manual';
-  const viaKkiapay = payMode === 'kkiapay';
+  const viaKkiapay = payMode === 'kkiapay' || payMode === 'fedapay';
 
   const cart = state.cart;
   const [ideas, setIdeas] = useState([]);
@@ -193,6 +193,7 @@ export default function CartScreen() {
         // Paiement manuel : on récupère le numéro WAYI à afficher dans le suivi
         createdOrders = createdOrders.map((o, i) => {
           const v = results[i].status === 'fulfilled' ? results[i].value.data : null;
+          if (v?.redirect && v?.url) return { ...o, paymentStatus: 'awaiting_payment', paymentProvider: 'fedapay', paymentUrl: v.url, paymentTransactionId: v.transactionId, paymentMethod: method, paymentFromPhone: momoPhone };
           if (v?.widget) return { ...o, paymentStatus: 'awaiting_payment', paymentProvider: 'kkiapay', paymentMethod: method, paymentFromPhone: momoPhone };
           return v?.manual ? { ...o, paymentStatus: 'awaiting_payment', paymentProvider: 'manual', paymentTo: v.payTo, paymentPayee: v.payee, paymentPayeeName: v.payeeName, paymentMethod: method } : o;
         });

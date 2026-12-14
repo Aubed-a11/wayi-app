@@ -68,6 +68,50 @@ function ManualPayCard({ order, onClaimed }) {
   </div>;
 }
 
+// Paiement FedaPay : la page de paiement FedaPay s'ouvre ; au retour, le serveur verifie le paiement.
+const fpOpened = new Set();
+function FedapayPayCard({ order, onPaid }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const net = order.paymentMethod === 'card' ? 'carte bancaire' : order.paymentMethod === 'moov' ? 'Moov Money' : 'MTN MoMo';
+  const total = Number(order.total).toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0');
+  const open = async () => {
+    setErr('');
+    let url = order.paymentUrl;
+    if (!url) {
+      try {
+        const { data } = await paymentsAPI.initiate({ orderId: order.id, method: order.paymentMethod || 'mtn_momo', amount: order.total, phone: order.paymentFromPhone });
+        url = data?.url;
+      } catch (e) { setErr(e.response?.data?.error || "Le paiement n'a pas pu s'ouvrir. Réessaie."); return; }
+    }
+    if (url) window.location.href = url;
+  };
+  const check = async () => {
+    setBusy(true); setErr('');
+    try { await paymentsAPI.verify({ orderId: order.id }); onPaid(order.id); }
+    catch (e) { setErr(e.response?.data?.error || 'Paiement non confirmé pour le moment.'); }
+    finally { setBusy(false); }
+  };
+  useEffect(() => {
+    // Premiere visite apres la commande : on ouvre directement la page de paiement
+    if (!fpOpened.has(order.id) && !new URLSearchParams(window.location.search).get('paiement')) { fpOpened.add(order.id); open(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div style={{ background: '#fff8e8', border: '1px solid #f1d58a', borderRadius: 'var(--r-lg)', padding: 16, marginBottom: 20 }}>
+      <div style={{ fontWeight: 800, fontSize: 14, color: '#8a5a00', marginBottom: 6 }}>Dernière étape : le paiement</div>
+      <div style={{ fontSize: 12.5, color: 'var(--ink)', lineHeight: 1.5 }}>
+        Règle <b>{total} FCFA</b> par {net} sur la page sécurisée FedaPay. Le restaurant prépare ta commande dès que le paiement est confirmé.
+      </div>
+      {err && <div style={{ color: 'var(--danger)', fontSize: 12, fontWeight: 600, marginTop: 8 }}>{err}</div>}
+      <button className="btn btn-primary" onClick={open} style={{ marginTop: 12, width: '100%' }}>{`Payer ${total} FCFA`}</button>
+      <button className="btn" onClick={check} disabled={busy} style={{ marginTop: 8, width: '100%', background: '#fff', border: '1px solid #f1d58a', color: '#8a5a00' }}>
+        {busy ? 'Vérification...' : "J'ai payé, vérifier"}
+      </button>
+    </div>
+  );
+}
+
 // Paiement Kkiapay : bouton qui ouvre le widget, puis vérification côté serveur.
 const autoOpened = new Set(); // une ouverture automatique par commande et par session
 let kkInfo = null;
@@ -316,7 +360,7 @@ export default function TrackScreen() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 700, fontSize: 16 }}>{config.label}</div>
               <div style={{ fontSize: 12.5, color: 'var(--gray)', marginTop: 2 }}>
-                {order.paymentStatus === 'awaiting_payment' && order.paymentProvider === 'kkiapay' && currentStatus === 'pending' ? 'En attente de ton paiement' : (!order.driver && !isDelivered && !isCancelled && reached('confirmed') ? "Recherche d'un livreur disponible" : config.sub)}
+                {order.paymentStatus === 'awaiting_payment' && ['kkiapay', 'fedapay'].includes(order.paymentProvider) && currentStatus === 'pending' ? 'En attente de ton paiement' : (!order.driver && !isDelivered && !isCancelled && reached('confirmed') ? "Recherche d'un livreur disponible" : config.sub)}
               </div>
             </div>
             <span className={`w-status ${isDelivered ? 'ok' : isCancelled ? 'ko' : 'live'}`}>{order.id}</span>
@@ -324,6 +368,9 @@ export default function TrackScreen() {
 
           {order.paymentStatus === 'awaiting_payment' && order.paymentProvider === 'kkiapay' && order.status === 'pending' && (
             <KkiapayPayCard key={order.id} order={order} userName={state?.user?.name} onPaid={(id) => setOrders(prev => prev.map(o => o.id === id ? { ...o, paymentStatus: 'paid' } : o))} />
+          )}
+          {order.paymentStatus === 'awaiting_payment' && order.paymentProvider === 'fedapay' && order.status === 'pending' && (
+            <FedapayPayCard key={order.id} order={order} onPaid={(id) => setOrders(prev => prev.map(o => o.id === id ? { ...o, paymentStatus: 'paid' } : o))} />
           )}
           {['awaiting_payment', 'claimed', 'rejected'].includes(order.paymentStatus) && order.paymentProvider === 'manual' && (
             <ManualPayCard order={order} onClaimed={(id) => setOrders(prev => prev.map(o => o.id === id ? { ...o, paymentStatus: 'claimed' } : o))} />
