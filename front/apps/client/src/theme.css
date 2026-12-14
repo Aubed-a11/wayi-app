@@ -647,32 +647,33 @@ html, body, #root, .app-shell, .screen { background: #FFFFFF; }
 .w-splash-logo { background: #FFFFFF !important; }
 .w-splash-logo img { object-fit: contain !important; padding: 12px; box-sizing: border-box; }
 
-/* ─── Photos des plats : l'assiette entiere, en miniature, sur un fond doux ───
-   La photo n'est plus agrandie pour remplir la carte (elle coupait le plat) :
-   elle est posee en entier au centre, sur un fond flou tire de la meme photo. */
-.pic { position: relative; overflow: hidden; isolation: isolate; background: #F3EEE7 !important; }
-.pic::before { content: ''; position: absolute; inset: -30px; z-index: -1; background: var(--img) center / cover no-repeat;
-  filter: blur(22px) saturate(1.05); opacity: .55; }
-.pic::after { content: ''; position: absolute; inset: var(--pad, 10px); z-index: -1; background: var(--img) center / contain no-repeat;
-  filter: drop-shadow(0 10px 16px rgba(40, 20, 5, .22)); }
-.wm-hero .pic { --pad: 14px 16px 140px; }
-.wm-tile .pic { --pad: 38px 8px 76px; }
-.wm-tile.wide .pic { --pad: 12px 14px 12px 44%; }
-.wm-hero:hover .wm-photo, .wm-tile:hover .wm-photo { transform: none; }
-.wm-shade { background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(20,8,2,.45) 70%, rgba(20,8,2,.85) 100%); }
-.wm-tile.wide .wm-shade { background: linear-gradient(90deg, rgba(20,8,2,.82) 0%, rgba(20,8,2,.55) 38%, rgba(0,0,0,0) 48%); }
-.w-dish-hero { height: 340px; }
-.w-dish-hero .pic { --pad: calc(env(safe-area-inset-top, 0px) + 66px) 18px 54px; }
-.shop-card-hero.pic, .mini-hero.pic { --pad: 12px; }
-.w-lcard .pic, .w-cart-item .pic, .ct-item .pic, .rs-row-img.pic, .rs-star-img.pic { --pad: 4px; }
-.w-ecard .pic, .w-mcard .pic { --pad: 8px; }
-@media (min-width: 700px) {
-  .w-dish-hero { height: 420px; }
-  .wm-hero { height: 340px; }
-  .wm-tile { height: 240px; }
-}
+/* ─── Photos des plats : photo bien cadree qui remplit toute la case ───
+   Les photos sont preparees au format 2,2 x 1 (assiette entiere, sans zoom) :
+   les cases ont le meme format, donc rien n'est coupe et il ne reste aucun vide. */
+.pic { background: var(--img) center / cover no-repeat !important; }
+.wm { display: flex; flex-direction: column; gap: 14px; }
+.wm-card { background: #fff; border-radius: 22px; overflow: hidden; cursor: pointer; box-shadow: 0 10px 26px rgba(60, 25, 5, 0.12); }
+.wm-pic { position: relative; aspect-ratio: 2.2 / 1; background: #F3EEE7; }
+.wm-pic .wm-photo { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; transform: none !important; }
+.wm-card .wm-chip { top: 12px; left: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.wm-body { display: flex; align-items: center; gap: 12px; padding: 12px 14px 14px; }
+.wm-txt { flex: 1; min-width: 0; }
+.wm-txt b { display: block; font-family: var(--font-display); font-size: 16px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+.wm-card.hero .wm-txt b { font-size: 20px; font-weight: 800; letter-spacing: -0.2px; }
+.wm-txt p { font-size: 12.5px; line-height: 1.4; color: var(--gray); margin: 4px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wm-meta { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.wm-card .wm-price { background: #FFF1E6; color: var(--brand-dark); padding: 5px 11px; font-size: 13.5px; }
+.wm-card .wm-time { color: var(--gray); }
+.wm-card .wm-add { flex-shrink: 0; }
+.w-dish-hero { height: auto; padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 0; }
+.w-dish-hero::after { display: none; }
+.w-dish-hero-bar { position: static; margin-bottom: 12px; }
+.w-dish-hero .w-img { position: relative; inset: auto; aspect-ratio: 2.2 / 1; border-radius: 22px; box-shadow: 0 10px 26px rgba(60, 25, 5, 0.14); }
+.w-dish-body { padding-top: 8px; }
 /* Mur de photos de l'accueil : plus de vignettes, moins agrandies */
 .wl-photo { aspect-ratio: 4 / 3; }
 @media (min-width: 700px) { .wl-wall { grid-template-columns: repeat(5, 1fr); gap: 12px; } }
 .wl-col-3 .wl-track { animation-duration: 34s; animation-direction: reverse; margin-top: -90px; }
 .wl-col-4 .wl-track { animation-duration: 40s; margin-top: -30px; }
+.w-dish-hero { display: flex; flex-direction: column; }
+.w-dish-hero-bar { order: -1; }
