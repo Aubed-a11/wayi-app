@@ -1,7 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
-const { initiatePayment, verifyPayment, detectNetwork, calculateFees, PAYMENT_METHODS, paymentMode, manualNumbers, methodAvailable, kkiapaySandbox } = require('../services/payment');
-const { orders, generateReceipt } = require('../data/store');
+const { initiatePayment, verifyPayment, detectNetwork, calculateFees, PAYMENT_METHODS, paymentMode, manualNumbers, methodAvailable, kkiapaySandbox, fedapaySandbox } = require('../services/payment');
+const { orders, users, generateReceipt } = require('../data/store');
 const { auth } = require('../middleware/auth');
 const { emitOrderStatusChange } = require('../services/realtime');
 const analytics = require('../services/analytics');
@@ -45,6 +45,31 @@ async function confirmKkiapayTransaction(order, transactionId) {
   }
 }
 
+// FedaPay : verifie la transaction aupres de FedaPay et, si tout concorde, marque la commande payee.
+async function confirmFedapayOrder(order) {
+  if (order.paymentStatus === 'paid') return { ok: true, already: true };
+  if (order.paymentProvider !== 'fedapay' || !order.paymentTransactionId) return { ok: false, error: "Cette commande n'est pas payée par FedaPay." };
+  const txId = order.paymentTransactionId;
+  if (inFlight.has(txId)) return { ok: false, error: 'Vérification en cours, réessaie dans un instant.' };
+  inFlight.add(txId);
+  try {
+    const v = await verifyPayment({ provider: 'fedapay', transactionId: txId });
+    if (!v.success) return { ok: false, pending: v.status === 'pending', error: v.status === 'pending' ? "Le paiement n'est pas encore confirmé. Valide-le sur ton téléphone, puis réessaie." : `Paiement non confirmé par FedaPay (${v.status || 'inconnu'}).` };
+    if (Number.isFinite(v.amount) && v.amount + 0.01 < order.total) {
+      console.warn(`[FedaPay] Montant insuffisant pour ${order.id} : reçu ${v.amount}, attendu ${order.total}`);
+      return { ok: false, error: 'Le montant payé est inférieur au total de la commande.' };
+    }
+    order.paymentStatus = 'paid';
+    order.paidAt = new Date().toISOString();
+    let receipt = null;
+    try { receipt = generateReceipt(order); } catch {}
+    emitOrderStatusChange(order.id, order.status, { paymentConfirmed: true, receipt });
+    return { ok: true };
+  } finally {
+    inFlight.delete(txId);
+  }
+}
+
 // GET /api/payments/methods — méthodes disponibles
 router.get('/methods', (req, res) => {
   const mode = paymentMode();
@@ -53,7 +78,8 @@ router.get('/methods', (req, res) => {
     ...(mode === 'manual' && manualNumbers()[m.id] ? { payTo: manualNumbers()[m.id] } : {}),
   }));
   const kk = mode === 'kkiapay' ? { publicKey: process.env.KKIAPAY_PUBLIC_KEY, sandbox: kkiapaySandbox() } : undefined;
-  res.json({ mode, kkiapay: kk, methods, comingSoon: PAYMENT_METHODS.filter(m => m.comingSoon) });
+  const fp = mode === 'fedapay' ? { sandbox: fedapaySandbox() } : undefined;
+  res.json({ mode, kkiapay: kk, fedapay: fp, methods, comingSoon: PAYMENT_METHODS.filter(m => m.comingSoon) });
 });
 
 // POST /api/payments/detect — détecter réseau mobile
@@ -107,10 +133,29 @@ router.post('/initiate', auth, async (req, res) => {
         message: `Envoie ${order.total} FCFA au ${payTo} (${payeeName}), puis confirme dans l'appli.`,
       });
     }
-    const result = await initiatePayment({ method, amount, phone: phone || req.body.phone, orderId, callbackUrl: `${process.env.WEBHOOK_BASE_URL}/api/payments/webhook/kkiapay` });
+    // FedaPay : une transaction deja ouverte pour cette commande est reutilisee (meme lien de paiement)
+    if (paymentMode() === 'fedapay' && order.paymentProvider === 'fedapay' && order.paymentUrl && order.paymentStatus === 'awaiting_payment' && method !== 'cash') {
+      return res.json({ success: true, provider: 'fedapay', redirect: true, status: 'awaiting_payment', url: order.paymentUrl, transactionId: order.paymentTransactionId, orderId: order.id });
+    }
+    const result = await initiatePayment({
+      method, amount, phone: phone || req.body.phone, orderId,
+      callbackUrl: `${process.env.WEBHOOK_BASE_URL}/api/payments/webhook/kkiapay`,
+      customer: (() => { const u = users.find(x => x.id === req.user.id) || {}; return { name: u.name || req.user.name, email: u.email || req.user.email, phone: phone || u.phone }; })(),
+    });
     analytics.trackPayment(req.user.id, orderId, method, amount, result.success);
     if (!result.success) return res.status(402).json({ error: result.error || 'Paiement refusé' });
 
+    if (result.success && result.redirect && result.provider === 'fedapay') {
+      // FedaPay : le client paie sur la page FedaPay ; la commande passe payee apres verification.
+      order.paymentMethod = method;
+      order.paymentProvider = 'fedapay';
+      order.paymentSimulated = false;
+      order.paymentStatus = 'awaiting_payment';
+      order.paymentTransactionId = result.transactionId;
+      order.paymentUrl = result.url;
+      order.paymentFromPhone = phone || null;
+      return res.json(result);
+    }
     if (result.success && result.widget) {
       // Kkiapay : le client paie dans le widget, puis l'appli appelle /verify avec le transactionId.
       order.paymentMethod = method;
@@ -173,6 +218,16 @@ router.post('/manual-claim', auth, (req, res) => {
 // POST /api/payments/verify — vérifier un paiement
 router.post('/verify', auth, async (req, res) => {
   const { transactionId, orderId, provider } = req.body;
+  // FedaPay : la commande suffit, la transaction est connue du serveur
+  if (orderId) {
+    const o = orders.find(x => x.id === orderId);
+    if (o && o.paymentProvider === 'fedapay') {
+      if (o.userId !== req.user.id) return res.status(403).json({ error: 'Cette commande ne t\'appartient pas' });
+      const r = await confirmFedapayOrder(o);
+      if (!r.ok) return res.status(r.pending ? 409 : 402).json({ success: false, pending: !!r.pending, error: r.error });
+      return res.json({ success: true, status: 'paid', orderId: o.id });
+    }
+  }
   if (!transactionId) return res.status(400).json({ error: 'transactionId requis' });
 
   // On retrouve d'abord la commande pour vérifier qu'elle appartient bien à l'appelant —
@@ -256,6 +311,27 @@ router.post('/webhook/kkiapay', async (req, res) => {
     }
   }
 
+  res.json({ received: true });
+});
+
+// POST /api/payments/webhook/fedapay — notification FedaPay
+// On ne croit jamais le contenu de la notification : la transaction est re-verifiee aupres de FedaPay.
+router.post('/webhook/fedapay', async (req, res) => {
+  try {
+    const ev = req.body || {};
+    const entity = ev.entity || ev.object || ev.data || {};
+    const txId = String(entity.id || ev.transaction_id || '');
+    console.log(`[Webhook/FedaPay] ${ev.name || 'evenement'} | transaction ${txId}`);
+    if (txId) {
+      const order = orders.find(o => o.paymentProvider === 'fedapay' && String(o.paymentTransactionId) === txId);
+      if (order) {
+        const r = await confirmFedapayOrder(order);
+        if (!r.ok && !r.pending) console.warn(`[Webhook/FedaPay] ${order.id} non validée : ${r.error}`);
+      }
+    }
+  } catch (e) {
+    console.warn('[Webhook/FedaPay] Erreur :', e.message);
+  }
   res.json({ received: true });
 });
 
