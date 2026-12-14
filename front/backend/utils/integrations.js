@@ -35,6 +35,12 @@ const SERVICES = [
     ou: 'Sur le VPS : PostgreSQL en Docker (voir DEPLOIEMENT.md). Ou gratuit en ligne : neon.tech, puis copier la "connection string".',
   },
   {
+    id: 'fedapay', label: 'Paiement FedaPay (MTN MoMo, Moov, carte)', besoin: 'indispensable',
+    keys: ['FEDAPAY_SECRET_KEY'], extra: ['FEDAPAY_PUBLIC_KEY', 'FEDAPAY_SANDBOX'],
+    pourquoi: 'Encaisse les paiements Mobile Money et carte (prioritaire sur Kkiapay).',
+    ou: "live.fedapay.com : Api > cles. Webhook : https://TON-API/api/payments/webhook/fedapay",
+  },
+  {
     id: 'kkiapay', label: 'Paiement Kkiapay (MTN MoMo, Moov, carte)', besoin: 'indispensable',
     keys: ['KKIAPAY_PUBLIC_KEY', 'KKIAPAY_PRIVATE_KEY', 'KKIAPAY_SECRET'], extra: ['KKIAPAY_SANDBOX', 'KKIAPAY_WEBHOOK_SECRET'],
     pourquoi: 'Encaisse les paiements Mobile Money et carte. Sans lui, seules les espèces à la livraison sont proposées.',
