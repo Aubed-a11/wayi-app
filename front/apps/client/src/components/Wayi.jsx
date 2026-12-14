@@ -113,7 +113,7 @@ export function WeekMenu({ dishes, onOpen, onAdd, heroLabel = 'Le plat du moment
             <div className="wm-body">
               <div className="wm-txt">
                 <b>{d.name}</b>
-                {hero && d.desc && <p>{d.desc}</p>}
+                {d.desc && <p>{d.desc}</p>}
                 <div className="wm-meta">
                   <span className="wm-price">{fcfa(d.price)}</span>
                   <span className="wm-time"><Clock size={13} aria-hidden="true" /> {prepLabel(d)}</span>
