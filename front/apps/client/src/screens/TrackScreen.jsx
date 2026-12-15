@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Star, Check, CheckCircle2, X, Bike, Headphones, Phone, ChefHat, Receipt, ClipboardList } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { StatusBar, BottomNav, Spinner, launchConfetti } from '../components/UI';
+import { StatusBar, BottomNav, Spinner, launchConfetti, Ico as Ico3 } from '../components/UI';
 import { Empty, fcfa } from '../components/Wayi';
 import { LiveMap, km, directionsLink } from '../components/LiveMap';
 import { ordersAPI, paymentsAPI } from '../api';
@@ -336,6 +336,7 @@ export default function TrackScreen() {
       { key: 'delivered', label: 'Livraison terminée', sub: timeOf('delivered') || '', done: isDelivered },
     ];
   const nowIdx = steps.findIndex(st => !st.done);
+  const STEP_ICO = { pending: 'commande', preparing: 'prete', on_the_way: 'scooter', delivered: 'valide', cancelled: 'deconnexion' };
 
   return (
     <div className="screen">
@@ -383,10 +384,11 @@ export default function TrackScreen() {
               return (
                 <div key={st.key} className={`w-step${st.done ? ' done' : ''}${i === nowIdx ? ' now' : ''}`}>
                   <span className="w-step-dot">{st.done ? (isCancelled ? <X size={16} strokeWidth={3} aria-hidden="true" /> : <Check size={16} strokeWidth={3} aria-hidden="true" />) : Ico ? <Ico size={16} aria-hidden="true" /> : null}</span>
-                  <div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="w-step-title">{st.label}</div>
                     {st.sub && <div className="w-step-sub" style={{ whiteSpace: 'pre-line' }}>{st.sub}</div>}
                   </div>
+                  {STEP_ICO[st.key] && <Ico3 name={STEP_ICO[st.key]} size={38} className="w-step-ico3d" />}
                 </div>
               );
             })}
@@ -464,7 +466,7 @@ export default function TrackScreen() {
                 catch { setReceipt(null); }
                 finally { setReceiptLoading(false); }
               }}>
-              {receiptLoading ? <Spinner size={16} /> : <><span className="ico"><Receipt size={20} aria-hidden="true" /></span> Voir le reçu</>}
+              {receiptLoading ? <Spinner size={16} /> : <><span className="ico"><Ico3 name="recu" size={26} /></span> Voir le reçu</>}
             </button>
           )}
 
@@ -481,19 +483,19 @@ export default function TrackScreen() {
             </div>
           )}
           {rated && (
-            <div className="w-note" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}><CheckCircle2 size={20} aria-hidden="true" /> Merci pour ton avis !</div>
+            <div className="w-note" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}><Ico3 name="valide" size={24} /> Merci pour ton avis !</div>
           )}
 
           {/* Aide */}
           <div className="w-help" style={{ marginBottom: 14 }}>
-            <Headphones size={30} strokeWidth={1.7} aria-hidden="true" />
+            <Ico3 name="support" size={44} />
             <div>
               <div style={{ fontWeight: 600, fontSize: 14 }}>Besoin d'aide ?</div>
               <div style={{ fontSize: 12.5, color: 'var(--gray)' }}>{order.driver?.phone && !isDelivered ? 'Appelle ton livreur' : 'Pose ta question à Yivi'}</div>
             </div>
             {order.driver?.phone && !isDelivered
-              ? <a className="w-help-call" href={`tel:${order.driver.phone}`} aria-label="Appeler le livreur"><Phone size={20} aria-hidden="true" /></a>
-              : <button className="w-help-call" onClick={() => navigate('ai')} aria-label="Ouvrir Yivi"><ChefHat size={20} aria-hidden="true" /></button>}
+              ? <a className="w-help-call" href={`tel:${order.driver.phone}`} aria-label="Appeler le livreur"><Ico3 name="telephone" size={26} /></a>
+              : <button className="w-help-call" onClick={() => navigate('ai')} aria-label="Ouvrir Yivi"><Ico3 name="yivi" size={26} /></button>}
           </div>
 
           {/* Le serveur n'autorise l'annulation que tant que le restaurant n'a pas repondu */}

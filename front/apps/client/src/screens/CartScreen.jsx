@@ -1,8 +1,8 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import toast from 'react-hot-toast';
-import { MapPin, LocateFixed, Trash2, Plus, Check, Smartphone, CreditCard, Banknote, ShoppingCart, Bike, BadgePercent, ShieldCheck } from 'lucide-react';
+import { Plus, Check } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { StatusBar, BottomNav, Spinner, launchConfetti } from '../components/UI';
+import { StatusBar, BottomNav, Spinner, launchConfetti, Ico } from '../components/UI';
 import { DishImg, Qty, fcfa, MenuCard, toCartItem } from '../components/Wayi';
 import AddressSheet from '../components/AddressSheet';
 import { ordersAPI, paymentsAPI, authAPI, menuAPI } from '../api';
@@ -11,10 +11,10 @@ import { ordersAPI, paymentsAPI, authAPI, menuAPI } from '../api';
 const PickLocationMap = lazy(() => import('../components/LiveMap').then(m => ({ default: m.PickLocationMap })));
 
 const PAYMENT_METHODS = [
-  { id: 'mtn_momo', label: 'MTN Mobile Money', Icon: Smartphone, logo: { text: 'MTN', bg: '#F5C400', color: '#1A1A1A' } },
-  { id: 'moov', label: 'Moov Money', Icon: Smartphone, logo: { text: 'MOOV', bg: '#0A5BA8', color: '#fff' } },
-  { id: 'card', label: 'Carte bancaire', Icon: CreditCard },
-  { id: 'cash', label: 'Espèces à la livraison', Icon: Banknote },
+  { id: 'mtn_momo', label: 'MTN Mobile Money', sub: 'Validation sur ton téléphone', ico: 'mobile', logo: { text: 'MTN', bg: '#F5C400', color: '#1A1A1A' } },
+  { id: 'moov', label: 'Moov Money', sub: 'Validation sur ton téléphone', ico: 'mobile', logo: { text: 'MOOV', bg: '#0A5BA8', color: '#fff' } },
+  { id: 'card', label: 'Carte bancaire', sub: 'Visa, Mastercard', ico: 'carte-bancaire' },
+  { id: 'cash', label: 'Espèces à la livraison', sub: 'Tu paies le livreur', ico: 'especes' },
 ];
 
 const DELIVERY_FEE_ESTIMATE = 300; // par restaurant, estimation avant confirmation serveur (75 FCFA par km)
@@ -243,7 +243,7 @@ export default function CartScreen() {
           </div>
           <div className="w-pad">
             <div className="ct-empty">
-              <span className="ct-empty-ico"><ShoppingCart size={34} strokeWidth={1.8} aria-hidden="true" /></span>
+              <span className="ct-empty-ico"><Ico name="panier" size={74} /></span>
               <strong>Ton panier attend ses premiers plats</strong>
               <small>Choisis dans le menu du jour, ou laisse Yivi te proposer le plat qu'il te faut.</small>
               <div className="ct-empty-actions">
@@ -297,22 +297,22 @@ export default function CartScreen() {
                 <p>{count} plat{count > 1 ? 's' : ''}{restaurantCount > 1 ? ` · ${restaurantCount} livraisons` : ''}</p>
               </div>
               <button className="ct-clear" onClick={() => { if (window.confirm('Vider le panier ?')) dispatch({ type: 'CART_CLEAR' }); }} aria-label="Vider le panier">
-                <Trash2 size={18} aria-hidden="true" /> Vider
+                <Ico name="corbeille" size={22} /> Vider
               </button>
             </div>
           </div>
 
           <div className="w-pad ct-body">
             {restaurantCount > 1 && (
-              <div className="ct-note"><Bike size={16} aria-hidden="true" /> Ta commande part en {restaurantCount} livraisons séparées, chacune avec son livreur.</div>
+              <div className="ct-note"><Ico name="livraison" size={30} /> Ta commande part en {restaurantCount} livraisons séparées, chacune avec son livreur.</div>
             )}
 
             {cartByRestaurant.map((group, gi) => (
               <div key={group.restaurantId} className="ct-group">
                 <div className="ct-group-head">
-                  <span className="ct-group-ico"><Bike size={18} aria-hidden="true" /></span>
+                  <span className="ct-group-ico"><Ico name="scooter" size={34} /></span>
                   <div>
-                    {restaurantCount > 1 && <strong>Livraison {gi + 1}</strong>}
+                    <strong>{restaurantCount > 1 ? `Livraison ${gi + 1} · ` : ''}{group.items[0]?.restaurantName || 'Restaurant'}</strong>
                     <small>{group.items.reduce((n, i) => n + i.qty, 0)} plat{group.items.reduce((n, i) => n + i.qty, 0) > 1 ? 's' : ''}</small>
                   </div>
                 </div>
@@ -332,15 +332,15 @@ export default function CartScreen() {
               </div>
             ))}
 
-            <button className="ct-more" onClick={() => navigate('home')}><Plus size={16} aria-hidden="true" /> Ajouter d'autres plats</button>
+            <button className="ct-more" onClick={() => navigate('home')}><Ico name="ajouter" size={24} /> Ajouter d'autres plats</button>
 
             <div className="ct-perks">
-              <span><Bike size={16} aria-hidden="true" /> Livraison au kilomètre</span>
-              <span><ShieldCheck size={16} aria-hidden="true" /> Restaurants vérifiés</span>
-              {discount > 0 && <span className="on"><BadgePercent size={16} aria-hidden="true" /> {quote.promoCode} appliqué</span>}
+              <span><Ico name="scooter" size={22} /> Livraison au kilomètre</span>
+              <span><Ico name="bouclier" size={22} /> Restaurants vérifiés</span>
+              {discount > 0 && <span className="on"><Ico name="promo" size={22} /> {quote.promoCode} appliqué</span>}
             </div>
 
-            <div className="ct-summary">{summary}</div>
+            <div className="ct-summary"><div className="ct-card-title"><Ico name="recu" size={30} /> Récapitulatif</div>{summary}</div>
           </div>
         </div>
 
@@ -366,9 +366,9 @@ export default function CartScreen() {
 
       <div className="w-scroll" style={{ paddingBottom: 250 }}>
         <div className="w-pad">
-          <div className="w-section-title" style={{ fontSize: 16, margin: '4px 0 10px' }}>Adresse de livraison</div>
-          <button className="w-row-card" onClick={() => setShowAddressPicker(true)}>
-            <span className="ico"><MapPin size={24} aria-hidden="true" /></span>
+          <div className="ct-sec"><Ico name="adresse" size={30} /> Adresse de livraison</div>
+          <button className="w-row-card ct-addr" onClick={() => setShowAddressPicker(true)}>
+            <span className="ct-addr-ico"><Ico name="adresse" size={34} /></span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'block', fontWeight: 600, fontSize: 15 }}>{defaultAddress ? (defaultAddress.label || 'Mon adresse') : 'Ajouter mon adresse'}</span>
               <span style={{ display: 'block', fontSize: 12.5, color: 'var(--gray)', marginTop: 2 }}>{defaultAddress?.address || 'Adresse, repère et position Google Maps'}</span>
@@ -381,7 +381,7 @@ export default function CartScreen() {
 
           {defaultAddress && (
             <>
-              <div className="w-section-title" style={{ fontSize: 16, margin: '22px 0 6px' }}>Où te livrer cette fois ?</div>
+              <div className="ct-sec" style={{ marginTop: 24 }}><Ico name="ma-position" size={30} /> Où te livrer cette fois ?</div>
               <div style={{ fontSize: 12.5, color: 'var(--gray)', marginBottom: 10, lineHeight: 1.45 }}>
                 {posSource === 'saved' ? `Point enregistré pour ${defaultAddress.label || 'ton adresse'}. Tu es ailleurs aujourd'hui ? Utilise ta position ou déplace l'épingle.`
                   : posSource === 'gps' ? "Ta position actuelle est utilisée pour cette commande. Ajuste l'épingle si besoin."
@@ -392,7 +392,7 @@ export default function CartScreen() {
                 <PickLocationMap key={defaultAddress.id} value={orderPos} onChange={pickOnMap} height={210} />
               </Suspense>
               <button className="w-btn ghost" style={{ marginTop: 10, padding: '12px 16px', fontSize: 14 }} onClick={locateMe} disabled={locating}>
-                {locating ? <Spinner size={16} /> : <LocateFixed size={18} aria-hidden="true" />} Utiliser ma position actuelle
+                {locating ? <Spinner size={16} /> : <Ico name="ma-position" size={22} />} Utiliser ma position actuelle
               </button>
               {locError && <div className="w-error" style={{ marginTop: 8 }}>{locError}</div>}
               {outOfZone && <div className="w-error" style={{ marginTop: 8 }}>{outOfZone}</div>}
@@ -407,22 +407,22 @@ export default function CartScreen() {
             </>
           )}
 
-          <div className="w-section-title" style={{ fontSize: 16, margin: '22px 0 10px' }}>Moyen de paiement</div>
+          <div className="ct-sec" style={{ marginTop: 24 }}><Ico name="carte-bancaire" size={30} /> Moyen de paiement</div>
           {payMode === 'test' && <div className="w-warn" style={{ marginBottom: 10 }}>Mode test : le paiement en ligne est simulé, aucun argent n'est prélevé.</div>}
-          <div className="w-pay-list">
+          <div className="ct-pay-grid">
             {PAYMENT_METHODS.map(m => {
               const locked = (onlineOff && m.id !== 'cash') || (payMode === 'manual' && m.id === 'card');
               const on = payMethod === m.id;
               return (
-                <button key={m.id} className="w-pay" disabled={locked} onClick={() => { setPayMethod(m.id); setPaymentError(''); }}>
-                  <span className={`w-radio${on ? ' on' : ''}`}>{on && <Check size={13} strokeWidth={3.2} aria-hidden="true" />}</span>
-                  <span style={{ flex: 1 }}>
-                    {m.label}
-                    {locked && <span style={{ display: 'block', fontSize: 11.5, color: 'var(--gray)' }}>Bientôt disponible</span>}
+                <button key={m.id} className={`ct-pay${on ? ' on' : ''}`} disabled={locked} onClick={() => { setPayMethod(m.id); setPaymentError(''); }}>
+                  <span className="ct-pay-ico"><Ico name={m.ico} size={40} />
+                    {m.logo && <span className="ct-pay-badge" style={{ background: m.logo.bg, color: m.logo.color }}>{m.logo.text}</span>}
                   </span>
-                  {m.logo
-                    ? <span className="w-pay-logos"><span style={{ background: m.logo.bg, color: m.logo.color }}>{m.logo.text}</span></span>
-                    : <m.Icon size={20} color="#9A8F88" aria-hidden="true" />}
+                  <span className="ct-pay-txt">
+                    <strong>{m.label}</strong>
+                    <small>{locked ? 'Bientôt disponible' : m.sub}</small>
+                  </span>
+                  <span className={`w-radio${on ? ' on' : ''}`}>{on && <Check size={13} strokeWidth={3.2} aria-hidden="true" />}</span>
                 </button>
               );
             })}
@@ -461,7 +461,7 @@ export default function CartScreen() {
           )}
           {paymentError && <div className="w-error" style={{ marginTop: 10 }}>{paymentError}</div>}
 
-          <div className="w-card" style={{ padding: '6px 16px 14px', marginTop: 20 }}>{summary}</div>
+          <div className="ct-summary" style={{ marginTop: 22 }}><div className="ct-card-title"><Ico name="recu" size={30} /> Récapitulatif</div>{summary}</div>
         </div>
       </div>
 

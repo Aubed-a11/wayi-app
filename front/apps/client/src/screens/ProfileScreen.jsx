@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Star, MapPin, ChefHat, X, ClipboardList, Heart, Crown, HelpCircle, Info, LogOut, Settings, User, Bike } from 'lucide-react';
+import { Star, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { StatusBar, BottomNav, Spinner } from '../components/UI';
+import { StatusBar, BottomNav, Spinner, Ico, ico } from '../components/UI';
 import { DishImg, Empty, fcfa, toCartItem } from '../components/Wayi';
 import AddressSheet from '../components/AddressSheet';
 import { ordersAPI, authAPI, aiAPI } from '../api';
@@ -105,7 +105,7 @@ export default function ProfileScreen() {
     return (
       <div className="screen">
         <StatusBar />
-        <Empty Icon={User} title="Mon profil" text="Connecte-toi pour retrouver tes commandes, tes adresses et tes favoris." action={() => navigate('login')} actionLabel="Se connecter" />
+        <Empty Icon={ico('profil')} title="Mon profil" text="Connecte-toi pour retrouver tes commandes, tes adresses et tes favoris." action={() => navigate('login')} actionLabel="Se connecter" />
         <BottomNav />
       </div>
     );
@@ -117,14 +117,14 @@ export default function ProfileScreen() {
   const subActive = user.subscription?.active && new Date(user.subscription.expiresAt) > new Date();
 
   const MENU = [
-    { key: 'orders', Icon: ClipboardList, label: 'Mes commandes', sub: active.length ? `${active.length} en cours` : null },
-    { key: 'addresses', Icon: MapPin, label: 'Mes adresses', sub: `${user.addresses?.length || 0} adresse(s)` },
-    { key: 'subscription', Icon: Crown, label: 'Abonnement livraison', sub: subActive ? `Actif jusqu'au ${new Date(user.subscription.expiresAt).toLocaleDateString('fr-FR')}` : 'Livraison gratuite pendant 7 ou 30 jours' },
-    { key: 'favorites', Icon: Heart, label: 'Favoris' },
-    { key: 'prefs', Icon: ChefHat, label: 'Mes goûts retenus par Yivi' },
-    { key: 'help', Icon: HelpCircle, label: 'Aide & Support' },
-    { key: 'about', Icon: Info, label: 'À propos de WAYI' },
-    { key: 'logout', Icon: LogOut, label: 'Se déconnecter' },
+    { key: 'orders', Icon: ico('historique'), label: 'Mes commandes', sub: active.length ? `${active.length} en cours` : null },
+    { key: 'addresses', Icon: ico('adresse'), label: 'Mes adresses', sub: `${user.addresses?.length || 0} adresse(s)` },
+    { key: 'subscription', Icon: ico('abonnement'), label: 'Abonnement livraison', sub: subActive ? `Actif jusqu'au ${new Date(user.subscription.expiresAt).toLocaleDateString('fr-FR')}` : 'Livraison gratuite pendant 7 ou 30 jours' },
+    { key: 'favorites', Icon: ico('favoris'), label: 'Favoris' },
+    { key: 'prefs', Icon: ico('gouts'), label: 'Mes goûts retenus par Yivi' },
+    { key: 'help', Icon: ico('support'), label: 'Aide & Support' },
+    { key: 'about', Icon: ico('a-propos'), label: 'À propos de WAYI' },
+    { key: 'logout', Icon: ico('deconnexion'), label: 'Se déconnecter' },
   ];
   const openItem = (k) => {
     if (k === 'addresses') return setShowAddresses(true);
@@ -146,8 +146,8 @@ export default function ProfileScreen() {
         <div className="w-scroll"><div className="w-pad">
 
           {tab === 'orders' && (loading ? <div style={{ textAlign: 'center', padding: 40 }}><Spinner size={26} /></div>
-            : loadError ? <Empty Icon={ClipboardList} title="Historique indisponible" text="Vérifie ta connexion." action={load} actionLabel="Réessayer" />
-            : orders.length === 0 ? <Empty Icon={ClipboardList} title="Aucune commande" text="Tes commandes apparaîtront ici." action={() => navigate('home')} actionLabel="Commander" />
+            : loadError ? <Empty Icon={ico('historique')} title="Historique indisponible" text="Vérifie ta connexion." action={load} actionLabel="Réessayer" />
+            : orders.length === 0 ? <Empty Icon={ico('commande')} title="Aucune commande" text="Tes commandes apparaîtront ici." action={() => navigate('home')} actionLabel="Commander" />
             : orders.map(order => {
               const sc = STATUS_CONFIG[order.status] || STATUS_CONFIG.pending;
               return (
@@ -156,7 +156,7 @@ export default function ProfileScreen() {
                   dispatch({ type: 'SET_ACTIVE_ORDERS', payload: batch.length ? batch : [order] });
                   navigate('track');
                 }}>
-                  <span style={{ width: 44, height: 44, borderRadius: 14, background: 'var(--brand-light)', color: 'var(--brand)', display: 'grid', placeItems: 'center', flexShrink: 0 }}><Bike size={20} aria-hidden="true" /></span>
+                  <span style={{ width: 44, height: 44, borderRadius: 14, background: 'var(--brand-light)', color: 'var(--brand)', display: 'grid', placeItems: 'center', flexShrink: 0 }}><Ico name="scooter" size={30} /></span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(order.items || []).map(i => `${i.qty} x ${i.name}`).join(', ')}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--gray)' }}>{new Date(order.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</div>
@@ -226,7 +226,7 @@ export default function ProfileScreen() {
           )}
 
           {tab === 'favorites' && (!favorites ? <div style={{ textAlign: 'center', padding: 40 }}><Spinner size={26} /></div>
-            : favorites.length === 0 ? <Empty Icon={Heart} title="Pas encore de favoris" text="Touche le cœur sur la fiche d'un plat pour le retrouver ici." action={() => navigate('explore')} actionLabel="Explorer les plats" />
+            : favorites.length === 0 ? <Empty Icon={ico('favoris')} title="Pas encore de favoris" text="Touche le cœur sur la fiche d'un plat pour le retrouver ici." action={() => navigate('explore')} actionLabel="Explorer les plats" />
             : favorites.map(d => (
               <div key={d.id} className="w-cart-item" style={{ cursor: 'pointer' }} onClick={() => { dispatch({ type: 'SET_ACTIVE_DISH', payload: d }); navigate('dish'); }}>
                 <DishImg src={d.image} iconSize={20} />
@@ -283,7 +283,7 @@ export default function ProfileScreen() {
     <div className="screen">
       <div className="w-scroll">
         <div className="w-profile-head">
-          <button className="w-icon-btn w-profile-gear" onClick={() => setShowAddresses(true)} aria-label="Réglages de livraison"><Settings size={22} aria-hidden="true" /></button>
+          <button className="w-icon-btn w-profile-gear" onClick={() => setShowAddresses(true)} aria-label="Réglages de livraison"><Ico name="parametres" size={26} /></button>
           <div className="w-avatar">{(user.name || 'W').trim().charAt(0).toUpperCase()}</div>
           <div className="w-profile-name">{user.name}</div>
           <div className="w-profile-mail">{user.email || user.phone}</div>
