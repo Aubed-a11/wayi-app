@@ -3,13 +3,14 @@
 // ============================================================
 import { ChefHat, Clock, Plus, Minus, UtensilsCrossed, ConciergeBell, Sun, Moon, CakeSlice } from 'lucide-react';
 import { useState } from 'react';
+import { ico } from './UI';
 
 export const PERIODS = [
-  { id: 'all',            label: 'Tous',      Icon: ConciergeBell },
-  { id: 'petit_dejeuner', label: 'Petit-déj', Icon: Sun },
-  { id: 'dejeuner',       label: 'Déjeuner',  Icon: UtensilsCrossed },
-  { id: 'diner',          label: 'Dîner',     Icon: Moon },
-  { id: 'gouter',         label: 'Goûter',    Icon: CakeSlice },
+  { id: 'all',            label: 'Tous',      Icon: ico('categories') },
+  { id: 'petit_dejeuner', label: 'Petit-déj', Icon: ico('soleil') },
+  { id: 'dejeuner',       label: 'Déjeuner',  Icon: ico('repas') },
+  { id: 'diner',          label: 'Dîner',     Icon: ico('lune') },
+  { id: 'gouter',         label: 'Goûter',    Icon: ico('dessert') },
 ];
 
 // Espace insecable classique (U+00A0) : l'espace fine (U+202F) de fr-FR n'existe pas dans la police

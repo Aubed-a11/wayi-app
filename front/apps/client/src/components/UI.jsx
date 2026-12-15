@@ -39,14 +39,17 @@ export function StatusBar() {
   return <div style={{ height: 'calc(env(safe-area-inset-top, 0px) + 16px)', flexShrink: 0 }} />;
 }
 
+/* ─── Icônes 3D WAYI (public/icones/*.webp) ───────────────── */
+export function Ico({ name, size = 24, className = '', style }) {
+  return <img src={`/icones/${name}.webp`} width={size} height={size} alt="" aria-hidden="true" className={`ico3d ${className}`} style={style} decoding="async" draggable="false" />;
+}
+// Fabrique un composant qui remplace une icone lucide (meme prop size, un peu plus grande)
+export const ico = (name, scale = 1.35) => function Ico3D({ size = 24 }) { return <Ico name={name} size={Math.round(size * scale)} />; };
+
 /* ─── Icônes de la barre de navigation ──────────────────────── */
 function NavIcon({ name }) {
-  const p = { size: 22, strokeWidth: 1.9, 'aria-hidden': true };
-  if (name === 'home') return <Home {...p} />;
-  if (name === 'explore') return <Search {...p} />;
-  if (name === 'ai') return <ChefHat {...p} />;
-  if (name === 'cart') return <ShoppingCart {...p} />;
-  return <User {...p} />;
+  const map = { home: 'accueil', explore: 'recherche', ai: 'yivi', cart: 'panier', profile: 'profil' };
+  return <Ico name={map[name] || 'profil'} size={28} className="nav-ico3d" />;
 }
 
 /* ─── Bottom Nav ────────────────────────────────────────────── */
@@ -180,12 +183,12 @@ export function PromoCard({ promo, onAction }) {
 }
 
 /* ─── Catégorie : pastille ronde avec pictogramme ───────────── */
-const CAT_ICONS = { all: LayoutGrid, plats_locaux: Soup, healthy: Leaf, burgers: Sandwich, grillades: Flame, boissons: CupSoda };
+const CAT_ICONS = { all: 'categories', plats_locaux: 'plats-locaux', healthy: 'salade', burgers: 'burger', grillades: 'grillades', boissons: 'boisson' };
 export function CategoryPill({ cat, active, onClick, style }) {
   return (
     <button className={`cat-item${active ? ' active' : ''}`} style={style} onClick={() => onClick(cat.id)}>
       <span className="cat-circle">
-        {(() => { const Ico = CAT_ICONS[cat.id] || LayoutGrid; return <Ico size={26} strokeWidth={1.8} aria-hidden="true" />; })()}
+        <Ico name={CAT_ICONS[cat.id] || 'categories'} size={38} />
       </span>
       <span className="cat-label">{cat.label}</span>
     </button>
