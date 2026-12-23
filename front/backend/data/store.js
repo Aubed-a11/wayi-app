@@ -658,6 +658,22 @@ function guedaliaCarteCompleteOnce(R) {
   console.log(`[Store] Guedalia : carte completee, ${R.newDishIds.length} nouveaux plats en avant cette semaine.`);
 }
 
+// E-mail de bienvenue d'un restaurant cree depuis data/partenaires (mot de passe temporaire)
+function envoyerIdentifiantsRestaurant(R, A, temp) {
+  setTimeout(async () => {
+    try {
+      const { sendEmail } = require('../services/notifications');
+      const mails = require('../services/email/templates');
+      const html = mails.welcomeAccount({ name: A.name, role: `restaurant de ${R.name}`, email: A.email, password: temp,
+        url: 'https://admin.wayibenin.com', extra: 'Une fois connecté, tu pourras gérer ton menu, tes prix et recevoir tes commandes.' });
+      for (const to of [A.email, A.copyTo].filter(Boolean)) {
+        const r = await sendEmail({ to, subject: `Bienvenue chez WAYI, compte restaurant ${R.name}`, html });
+        console.log(`[Store] Identifiants de ${R.name} envoyes a ${to} : ${r && r.success ? 'ok' : 'echec'}`);
+      }
+    } catch (e) { console.log(`[Store] Envoi des identifiants de ${R.name} impossible : ${e.message}`); }
+  }, 5000);
+}
+
 // Plats nommes d'apres le restaurant (« Pizza Guedalia »...) renommes « maison » :
 // le nom du restaurant n'est jamais montre aux clients (23/12/2026)
 function platsSansNomRestaurantOnce() {
@@ -815,9 +831,16 @@ function seedPartners() {
     // Compte de l'espace restaurant, cree une seule fois
     const accKey = `compte:${RESTAURANT.id}`;
     if (ACCOUNT && !partnersSeeded.includes(accKey) && !merchants.some(m => m.restaurantId === RESTAURANT.id || m.email === ACCOUNT.email)) {
+      // Pas d'empreinte fournie : mot de passe temporaire genere ici et envoye par e-mail
+      let pwd = ACCOUNT.passwordHash, temp = null;
+      if (!pwd) {
+        temp = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-2).toUpperCase();
+        pwd = bcrypt.hashSync(temp, 10);
+      }
+      if (temp) envoyerIdentifiantsRestaurant(RESTAURANT, ACCOUNT, temp);
       merchants.push({
         id: ACCOUNT.id, role: 'merchant', restaurantId: RESTAURANT.id, name: ACCOUNT.name, email: ACCOUNT.email,
-        phone: null, password: ACCOUNT.passwordHash,
+        phone: ACCOUNT.phone || null, password: pwd,
         subscription: { plan: 'free', monthlyFee: 0, active: true },
         stats: { monthlyOrders: 0, monthlyRevenue: 0, totalOrders: 0, totalRevenue: 0 },
         createdAt: new Date().toISOString(),
