@@ -129,7 +129,6 @@ export function DishCard({ dish, onClick, onAdd, isFavorite, onToggleFavorite })
           {dish.restaurant?.logo
             ? <img src={dish.restaurant.logo} alt="" style={{ width: 20, height: 20, borderRadius: 6, objectFit: 'contain', flexShrink: 0 }} onError={e => { e.target.style.display = 'none'; }} />
             : null}
-          <span className="shop-resto-name">{dish.restaurant?.name}</span>
           {dish.restaurant?.verified && <span className="verified-chip">Vérifié</span>}
           {dish.restaurant?.demo && <span className="demo-chip">Exemple</span>}
         </div>
@@ -234,7 +233,6 @@ export function DishMini({ dish, onClick, onAdd, isFavorite, onToggleFavorite })
       </div>
       <div className="mini-body">
         <div className="mini-name">{dish.name}</div>
-        <div className="mini-resto">{dish.restaurant?.name}</div>
         <div className="mini-foot">
           <div>
             <div className="mini-price">{Number(dish.price || 0).toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')} <small>FCFA</small></div>
