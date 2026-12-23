@@ -20,7 +20,7 @@ router.get('/', (req, res) => {
 router.get('/:id', (req, res) => {
   const restaurant = getRestaurantById(req.params.id);
   if (!restaurant) return res.status(404).json({ error: 'Restaurant introuvable' });
-  const dishes = getDishesByRestaurant(restaurant.id);
+  const dishes = getDishesByRestaurant(restaurant.id).filter(d => d.available !== false);
   const restaurantReviews = reviews.filter(r => r.restaurantId === restaurant.id);
   res.json({ restaurant: pub(restaurant), dishes, reviews: restaurantReviews });
 });
