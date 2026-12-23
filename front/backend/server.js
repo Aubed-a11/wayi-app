@@ -77,6 +77,9 @@ app.get('/', (_req, res) => res.json({
   services: { payment: ['Kkiapay', 'MTN MoMo', 'Moov', 'Orange Money'], maps: ['Google Maps', 'Mapbox', 'OSM'], notifications: ['WhatsApp', 'SMS', 'FCM'], ai: ['Yivi (Claude)'], realtime: ['Socket.io'], analytics: ['Segment'], database: ['PostgreSQL'] },
 }));
 
+// Nom des restaurants jamais montre aux clients (seule la position reste visible)
+const { masqueRestaurant } = require('./utils/masqueRestaurant');
+for (const p of ['/api/menu', '/api/restaurants', '/api/orders', '/api/ai', '/api/payments', '/api/notifications']) app.use(p, masqueRestaurant());
 app.use('/api/auth',        authRoutes);
 app.use('/api/devices',     require('./routes/devices'));
 app.use('/api/notifications', require('./routes/notifications'));
