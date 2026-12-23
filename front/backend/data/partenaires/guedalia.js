@@ -23,15 +23,17 @@ const RESTAURANT = {
   prepTime: '25-35',
   // Formule du contrat de partenariat (article 4)
   plan: 'ahossi',
-  // 8 plats en ligne par semaine, au moins un par rubrique (rotation sur les 15 chaque lundi)
-  weeklyDishes: 8,
+  // Rotation chaque lundi par moment de la journee (voir rotationQuota)
   rotationBalanced: true,
   // Ordre de passage : chaque semaine melange plats en sauce, grillades et douceurs
   rotationOrder: ['poulet-yassa', 'sauce-arachide', 'poulet-bicyclette', 'degue-raisin',
     'poulet-kedjenou', 'sauce-gombo', 'poisson-grille', 'jus-gingembre',
     'sauce-legumes', 'choukouya-mouton', 'bomiwo-poulet', 'couscous-royal',
     'monyo', 'choukouya-poulet', 'lapin-grille'].map(s => `guedalia-${s}`),
-  menuVersion: 2,
+  menuVersion: 3,
+  // Au moins 3 choix au petit-dejeuner, au dejeuner et au diner chaque semaine (demande du 23/12/2026)
+  weeklyDishes: 14,
+  rotationQuota: { petit_dejeuner: 4, dejeuner: 4, diner: 4, gouter: 2 },
 };
 
 // Compte de connexion de l'espace restaurant (mot de passe transmis au proprietaire,
@@ -63,6 +65,21 @@ const PLATS = [
   ['lapin-grille', 'diner', 'grillades', 'Lapin grillé sauce BBQ', 4000, 'sale', 'braise', `Lapin grillé, nappé de sauce barbecue. ${ACC}`, 2],
   ['degue-raisin', 'gouter', 'plats_locaux', 'Dêguê au raisin', 1000, 'sucre', 'fraicheur', 'Dêguê frais au yaourt et aux raisins secs.'],
   ['jus-gingembre', 'gouter', 'boissons', 'Jus de gingembre', 1000, 'epice', 'fraicheur', 'Jus de gingembre naturel, bien relevé.'],
+  // Ajoutes le 23/12/2026 depuis la carte complete du restaurant (petit-dejeuner, pates, fast-food, grillades)
+  ['spaghetti-omelette', 'petit_dejeuner', 'burgers', 'Spaghetti sauté et omelette', 1000, 'sale', 'terroir', 'Spaghetti sautés, servis avec une omelette.', 3],
+  ['crepe-salee', 'petit_dejeuner', 'burgers', 'Crêpe salée', 1000, 'sale', 'fraicheur', 'Crêpe garnie de poulet et de sauce crémeuse.', 3],
+  ['yaourt-acajou', 'petit_dejeuner', 'plats_locaux', "Yaourt aux noisettes d'acajou", 1000, 'sucre', 'fraicheur', "Yaourt frais, noix de cajou et banane.", 3],
+  ['crepe-choco', 'petit_dejeuner', 'burgers', 'Crêpe chocolat', 1000, 'sucre', 'fraicheur', 'Crêpe nappée de sauce au chocolat.', 3],
+  ['sauce-poissons', 'dejeuner', 'plats_locaux', 'Sauce poissons entiers frais', 5000, 'sale', 'ocean', `Poissons entiers frais mijotés dans leur sauce. ${ACC}`, 3],
+  ['spaghetti-boulettes', 'dejeuner', 'burgers', 'Spaghetti aux boulettes de viande', 2500, 'sale', 'terroir', 'Spaghetti, boulettes de viande et sauce tomate.', 3],
+  ['spaghetti-guedalia', 'dejeuner', 'burgers', 'Spaghetti Guédalia', 3000, 'epice', 'terroir', 'Spaghetti sautés à la viande de bœuf et aux légumes.', 3],
+  ['penne-forestiere', 'dejeuner', 'burgers', 'Penne forestière', 2500, 'sale', 'terroir', 'Penne à la crème et aux champignons, émincé de poulet.', 3],
+  ['brochette-guedalia', 'diner', 'grillades', 'Brochette Guédalia', 5500, 'epice', 'braise', `Brochettes de poulet, de viande et de légumes. ${ACC}`, 3],
+  ['capitaine-forestiere', 'diner', 'plats_locaux', 'Capitaine forestière', 4500, 'sale', 'ocean', `Filet de capitaine, sauce crémeuse aux champignons. ${ACC}`, 3],
+  ['pizza-guedalia', 'diner', 'burgers', 'Pizza Guédalia', 5000, 'sale', 'braise', 'Viande hachée, poulet, crème fraîche, poivron, oignon, maïs doux, olives, thon et jambon.', 3],
+  ['chawarma-guedalia', 'diner', 'burgers', 'Chawarma Guédalia', 2500, 'epice', 'braise', 'Chawarma poulet et viande steak.', 3],
+  ['jus-orange', 'gouter', 'boissons', "Jus d'orange", 1000, 'sucre', 'fraicheur', "Jus d'orange naturel pressé.", 3],
+  ['crepe-sucre', 'gouter', 'burgers', 'Crêpe au sucre', 1000, 'sucre', 'fraicheur', 'Crêpe dorée, saupoudrée de sucre.', 3],
 ];
 
 const DISHES = PLATS.map(([slug, period, category, name, price, taste, label, desc, since = 1]) => ({
