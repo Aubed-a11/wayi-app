@@ -133,12 +133,31 @@ function rotationFor(restaurant, idx = weekIndex()) {
     const pos = (d) => { const i = order.indexOf(d.id); return i < 0 ? order.length : i; };
     all.sort((a, b) => pos(a) - pos(b));
   }
+  // Selection imposee pour une semaine donnee (ex. nouveaux plats mis en avant)
+  const picks = restaurant.weekPicks && restaurant.weekPicks[idx];
+  if (Array.isArray(picks) && picks.length) {
+    const set = new Set(picks.filter(id => all.some(d => d.id === id)));
+    if (set.size) return set;
+  }
+  // Quota par moment de la journee : chaque moment tourne sur ses propres plats
+  if (restaurant.rotationQuota) return periodRotation(all, restaurant.rotationQuota, idx);
   const n = Number(restaurant.weeklyDishes) || 0;
   if (!n || all.length <= n) return new Set(all.map(d => d.id));
   if (restaurant.rotationBalanced) return balancedRotation(all, n, idx);
   const start = ((idx * n) % all.length + all.length) % all.length;
   const ids = new Set();
   for (let k = 0; k < n; k++) ids.add(all[(start + k) % all.length].id);
+  return ids;
+}
+function periodRotation(all, quota, idx) {
+  const ids = new Set();
+  for (const [period, q0] of Object.entries(quota)) {
+    const g = all.filter(d => d.period === period);
+    const q = Math.min(Number(q0) || 0, g.length);
+    if (!q) continue;
+    const start = ((idx * q) % g.length + g.length) % g.length;
+    for (let k = 0; k < q; k++) ids.add(g[(start + k) % g.length].id);
+  }
   return ids;
 }
 // Rotation equilibree : chaque rubrique (plats, grillades, douceurs, boissons...) garde
@@ -625,6 +644,20 @@ function guedaliaPlusDePlatsOnce() {
   console.log('[Store] Guedalia : 8 plats par semaine, au moins un par rubrique.');
 }
 
+// Carte completee le 23/12/2026 : au moins 3 choix au petit-dejeuner, au dejeuner et au diner,
+// et cette semaine (du 21/12) les nouveaux plats de la carte en avant
+function guedaliaCarteCompleteOnce(R) {
+  const KEY = 'guedalia-carte-complete-2026-12-23';
+  if (cleanupsDone.includes(KEY)) return;
+  const r = restaurants.find(x => x.id === 'resto-guedalia');
+  if (!r) return;
+  r.weeklyDishes = R.weeklyDishes;
+  r.rotationQuota = R.rotationQuota;
+  r.weekPicks = { ...(r.weekPicks || {}), [weekIndex()]: R.newDishIds };
+  cleanupsDone.push(KEY);
+  console.log(`[Store] Guedalia : carte completee, ${R.newDishIds.length} nouveaux plats en avant cette semaine.`);
+}
+
 // Restaurants et plats fictifs (menu de demonstration) : retires des donnees au demarrage.
 // Les commandes passees restent dans l'historique.
 function purgeDemoRestaurants() {
@@ -790,6 +823,9 @@ function seedPartners() {
       }
       partnersSeeded.push(key);
       console.log(`[Store] ${RESTAURANT.name} : plats de la version ${v} ajoutes`);
+    }
+    if (RESTAURANT.id === 'resto-guedalia' && known) {
+      guedaliaCarteCompleteOnce({ ...RESTAURANT, newDishIds: DISHES.filter(d => d.since === 3).map(d => d.id) });
     }
     // Formule du contrat appliquee une seule fois au compte du restaurant
     const planKey = `${RESTAURANT.id}:formule-${RESTAURANT.plan}`;
