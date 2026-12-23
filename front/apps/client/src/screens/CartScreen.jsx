@@ -312,7 +312,7 @@ export default function CartScreen() {
                 <div className="ct-group-head">
                   <span className="ct-group-ico"><Ico name="scooter" size={34} /></span>
                   <div>
-                    <strong>{restaurantCount > 1 ? `Livraison ${gi + 1} · ` : ''}{group.items[0]?.restaurantName || 'Restaurant'}</strong>
+                    <strong>{restaurantCount > 1 ? `Livraison ${gi + 1}` : 'Ta commande'}</strong>
                     <small>{group.items.reduce((n, i) => n + i.qty, 0)} plat{group.items.reduce((n, i) => n + i.qty, 0) > 1 ? 's' : ''}</small>
                   </div>
                 </div>
