@@ -658,6 +658,24 @@ function guedaliaCarteCompleteOnce(R) {
   console.log(`[Store] Guedalia : carte completee, ${R.newDishIds.length} nouveaux plats en avant cette semaine.`);
 }
 
+// Plats nommes d'apres le restaurant (« Pizza Guedalia »...) renommes « maison » :
+// le nom du restaurant n'est jamais montre aux clients (23/12/2026)
+function platsSansNomRestaurantOnce() {
+  const KEY = 'plats-sans-nom-restaurant-2026-12-23';
+  if (cleanupsDone.includes(KEY)) return;
+  let n = 0;
+  for (const r of restaurants) {
+    const court = String(r.name || '').replace(/\b(restaurant|resto)\b/gi, '').trim();
+    if (court.length < 4) continue;
+    for (const d of dishes) {
+      if (d.restaurantId !== r.id || typeof d.name !== 'string' || !d.name.includes(court)) continue;
+      d.name = d.name.replace(court, 'maison').replace(/\s+/g, ' ').trim(); n++;
+    }
+  }
+  cleanupsDone.push(KEY);
+  console.log(`[Store] ${n} plat(s) renomme(s) sans le nom du restaurant.`);
+}
+
 // Restaurants et plats fictifs (menu de demonstration) : retires des donnees au demarrage.
 // Les commandes passees restent dans l'historique.
 function purgeDemoRestaurants() {
@@ -827,6 +845,7 @@ function seedPartners() {
     if (RESTAURANT.id === 'resto-guedalia' && known) {
       guedaliaCarteCompleteOnce({ ...RESTAURANT, newDishIds: DISHES.filter(d => d.since === 3).map(d => d.id) });
     }
+    if (known) platsSansNomRestaurantOnce();
     // Formule du contrat appliquee une seule fois au compte du restaurant
     const planKey = `${RESTAURANT.id}:formule-${RESTAURANT.plan}`;
     const plan = RESTAURANT.plan && PLATFORM_CONFIG.subscriptionPlans[RESTAURANT.plan];
