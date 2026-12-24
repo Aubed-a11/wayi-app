@@ -194,6 +194,7 @@ router.put('/status', auth, driverAuth, (req, res) => {
   if (status === 'available' && !req.driver.momo) return res.status(403).json(MOMO_REQUIS);
   req.driver.status = status;
   if (lat && lng) req.driver.location = { lat, lng, updatedAt: new Date().toISOString() };
+  if (status === 'available') { try { require('../services/dispatch').onDriverAvailable(); } catch (e) { console.error('[Dispatch]', e.message); } }
   res.json({ status, location: req.driver.location, message: `Statut mis à jour : ${status}` });
 });
 
