@@ -659,6 +659,19 @@ function guedaliaCarteCompleteOnce(R) {
   console.log(`[Store] Guedalia : carte completee, ${R.newDishIds.length} nouveaux plats en avant cette semaine.`);
 }
 
+// 24/12/2026 : Guedalia passe en formule Ahovi (5 plats par semaine), PLAN B mis en avant
+function guedaliaAhoviOnce(R) {
+  const KEY = 'guedalia-ahovi-2026-12-24';
+  if (cleanupsDone.includes(KEY)) return;
+  const r = restaurants.find(x => x.id === 'resto-guedalia');
+  if (!r) return;
+  r.weeklyDishes = R.weeklyDishes;
+  r.rotationQuota = R.rotationQuota;
+  r.weekPicks = {}; // plus de selection imposee : la rotation a 5 plats s'applique tout de suite
+  cleanupsDone.push(KEY);
+  console.log('[Store] Guedalia : formule Ahovi, 5 plats en ligne par semaine.');
+}
+
 // E-mail de bienvenue d'un restaurant cree depuis data/partenaires (mot de passe temporaire)
 function envoyerIdentifiantsRestaurant(R, A, temp) {
   setTimeout(async () => {
@@ -877,6 +890,7 @@ function seedPartners() {
     if (RESTAURANT.id === 'resto-guedalia' && known) {
       guedaliaCarteCompleteOnce({ ...RESTAURANT, newDishIds: DISHES.filter(d => d.since === 3).map(d => d.id) });
     }
+    if (RESTAURANT.id === 'resto-guedalia' && known && RESTAURANT.plan === 'ahovi') guedaliaAhoviOnce(RESTAURANT);
     if (known) platsSansNomRestaurantOnce();
     // Formule du contrat appliquee une seule fois au compte du restaurant
     const planKey = `${RESTAURANT.id}:formule-${RESTAURANT.plan}`;
