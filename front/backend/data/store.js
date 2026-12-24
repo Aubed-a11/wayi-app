@@ -420,8 +420,13 @@ function travelMinutes(km) {
 // Livreurs disponibles a moins de maxMinutes du point, avec leur temps de trajet
 function driversWithin(lat, lng, maxMinutes = PLATFORM_CONFIG.driverMaxMinutes) {
   return drivers
-    .filter(d => d.status === 'available' && !d.suspended && !d.pendingApproval && d.location && d.location.lat != null)
-    .map(d => { const km = calcDistance(lat, lng, d.location.lat, d.location.lng); return { driver: d, km, minutes: travelMinutes(km) }; })
+    .filter(d => d.status === 'available' && !d.suspended && !d.pendingApproval)
+    .map(d => {
+      // Livreur en ligne sans position GPS (téléphone qui refuse la localisation) : il reste proposé,
+      // après ceux dont on connaît la position, avec un trajet estimé au maximum.
+      if (!d.location?.updatedAt || d.location.lat == null) return { driver: d, km: null, minutes: maxMinutes, noGps: true };
+      const km = calcDistance(lat, lng, d.location.lat, d.location.lng); return { driver: d, km, minutes: travelMinutes(km) };
+    })
     .filter(x => x.minutes <= maxMinutes);
 }
 function findNearbyDrivers(lat, lng, { limit = 5, maxKm = 8 } = {}) {
