@@ -418,10 +418,24 @@ function travelMinutes(km) {
   return Math.max(1, Math.ceil((km * PLATFORM_CONFIG.roadFactor) / PLATFORM_CONFIG.driverSpeedKmh * 60));
 }
 // Livreurs disponibles a moins de maxMinutes du point, avec leur temps de trajet
+
+// Comptes de test : position fixe près de Cotonou, quelle que soit la position envoyée
+// par le téléphone (test depuis l'étranger). Clé : prénom sans accents, en minuscules.
+const TEST_FIXED_LOCATIONS = { houefa: { lat: 6.3712, lng: 2.3965 } };
+function fixedLocationFor(d) {
+  const k = String(d?.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().split(/\s+/)[0];
+  return TEST_FIXED_LOCATIONS[k] || null;
+}
+function applyFixedLocation(d) {
+  const f = fixedLocationFor(d);
+  if (f && d) d.location = { lat: f.lat, lng: f.lng, updatedAt: new Date().toISOString() };
+  return !!f;
+}
 function driversWithin(lat, lng, maxMinutes = PLATFORM_CONFIG.driverMaxMinutes) {
   return drivers
     .filter(d => d.status === 'available' && !d.suspended && !d.pendingApproval)
     .map(d => {
+      applyFixedLocation(d);
       // Livreur en ligne sans position GPS (téléphone qui refuse la localisation) : il reste proposé,
       // après ceux dont on connaît la position, avec un trajet estimé au maximum.
       if (!d.location?.updatedAt || d.location.lat == null) return { driver: d, km: null, minutes: maxMinutes, noGps: true };
@@ -985,7 +999,7 @@ function seedDemoMenuIfEmpty() {
   return DEMO_DISHES.length;
 }
 
-module.exports = { snapshotState, restoreState, outOfZone, outOfZoneMessage,
+module.exports = { fixedLocationFor, applyFixedLocation, snapshotState, restoreState, outOfZone, outOfZoneMessage,
   PLATFORM_CONFIG, PERIODS, CATEGORIES, TASTES, DISH_LABELS, currentPeriod, beninHour, seedDemoMenuIfEmpty, seedPartners, travelMinutes, driversWithin,
   restaurants, dishes, users, drivers, merchants, admins, reviews, orders, receipts, callLogs,
   enrichDish, getMenu, getDishById, isDishOnline, rotationFor, weekIndex, weekBounds, getRestaurantById, getDishesByRestaurant,
