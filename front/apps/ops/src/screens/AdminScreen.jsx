@@ -248,6 +248,21 @@ export default function AdminScreen() {
   };
 
   // ── Livreurs ──
+  // Point de fin de journee : l'argent a ete verse ou recu, on remet le compte du livreur a zero
+  const [settlingId, setSettlingId] = useState(null);
+  const settleDriver = async (driver) => {
+    const txt = driver.balance > 0
+      ? `Confirmer que WAYI a versé ${Math.abs(driver.balance)} F à ${driver.name} ?`
+      : `Confirmer que ${driver.name} a reversé ${Math.abs(driver.balance)} F à WAYI ?`;
+    if (!window.confirm(txt)) return;
+    setSettlingId(driver.id);
+    try {
+      await adminAPI.settleDriver(driver.id, 'point de fin de journée');
+      const { data } = await adminAPI.driverPerformance();
+      setDriverPerformance(data);
+    } catch (err) { setAssignError(err.response?.data?.error || 'Impossible de solder ce compte.'); }
+    finally { setSettlingId(null); }
+  };
   const suspendOrReactivate = async (driver) => {
     setSuspendingId(driver.id);
     try {
@@ -741,6 +756,15 @@ export default function AdminScreen() {
                       <div><small>Temps moyen</small><b className={d.hasEnoughData && d.flags.includes('livraisons lentes') ? 'bad' : ''}>{d.avgDeliveryMinutes !== null ? `${d.avgDeliveryMinutes} min` : '-'}</b></div>
                       <div><small>Note</small><b className={d.flags.includes('note faible') ? 'bad' : ''}><Star size={13} /> {d.rating}</b></div>
                       <div><small>Complétion</small><b className={d.flags.includes('taux de complétion faible') ? 'bad' : ''}>{d.completionRate} %</b></div>
+                    </div>
+                    <div className="bo-driver-compte">
+                      <div><small>MoMo</small><b>{d.momo || 'Non renseigné'}</b></div>
+                      <div><small>{d.balance > 0 ? 'WAYI lui doit' : d.balance < 0 ? 'Il doit à WAYI' : 'Compte'}</small><b className={d.balance < 0 ? 'bad' : ''}>{d.balance ? `${Math.abs(d.balance).toLocaleString('fr-FR')} F` : 'À jour'}</b></div>
+                      {d.balance !== 0 && (
+                        <button className="bo-btn" onClick={() => settleDriver(d)} disabled={settlingId === d.id}>
+                          {settlingId === d.id ? <Spinner size={14} /> : d.balance > 0 ? 'Versé : solder' : 'Reçu : solder'}
+                        </button>
+                      )}
                     </div>
                     <button className={`bo-btn ${d.suspended ? '' : 'ghost'}`} onClick={() => suspendOrReactivate(d)} disabled={suspendingId === d.id}>
                       {suspendingId === d.id ? <Spinner size={14} /> : d.pendingApproval ? 'Valider ce livreur' : d.suspended ? 'Réactiver' : 'Suspendre'}
