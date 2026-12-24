@@ -53,7 +53,7 @@ const PLATS = [
 // Plats dont la photo est arrivee (fichier dans le site client : /plats/plan-b/<slug>.jpg).
 // Un plat de cette liste est montre aux clients avec sa photo ; les autres restent caches.
 const SITE = 'https://www.wayibenin.com';
-const PHOTOS = ['attieke-alloco-poisson-frit', 'indomie-saucisses', 'spaghetti-omelettes', 'indomie-omelettes'];
+const PHOTOS = ['attieke-alloco-poisson-frit', 'indomie-saucisses', 'spaghetti-omelettes', 'indomie-omelettes', 'spaghetti-saucisses'];
 
 const DISHES = PLATS.map(([slug, period, category, name, price, taste, desc]) => {
   const ready = PHOTOS.includes(slug);
