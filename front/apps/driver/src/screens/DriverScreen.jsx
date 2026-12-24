@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext';
 import { StatusBar, Spinner } from '../components/UI';
 import { driversAPI } from '../api';
 import { getSocket, disconnectSocket } from '../socket';
-import { watchPosition } from '../lib/gps';
+import { watchPosition, getPositionOnce, gpsMessage } from '../lib/gps';
 import { notifyPhone, askNotificationPermission } from '../lib/native';
 import { MomoCard, ComptePanel } from '../components/DriverMoney';
 
@@ -185,25 +185,23 @@ export default function DriverScreen() {
 
     if (goingOnline) {
       // Récupère une position initiale avant d'activer le statut
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const { latitude, longitude } = pos.coords;
-          try {
-            await driversAPI.setStatus('available', latitude, longitude);
-            startSharingLocation();
-            loadDashboard();
-          } catch (err) {
-            setGpsError(err.response?.data?.error || 'Impossible de passer en ligne pour le moment.');
-          } finally {
-            setTogglingStatus(false);
-          }
-        },
-        () => {
-          setGpsError("Position GPS requise pour passer en ligne.");
-          setTogglingStatus(false);
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
+      let coords;
+      try {
+        coords = await getPositionOnce();
+      } catch (e) {
+        setGpsError(gpsMessage(e));
+        setTogglingStatus(false);
+        return;
+      }
+      try {
+        await driversAPI.setStatus('available', coords.latitude, coords.longitude);
+        startSharingLocation();
+        loadDashboard();
+      } catch (err) {
+        setGpsError(err.response?.data?.error || 'Impossible de passer en ligne pour le moment.');
+      } finally {
+        setTogglingStatus(false);
+      }
     } else {
       try {
         stopSharingLocation();
