@@ -77,7 +77,7 @@ router.post('/', auth, (req, res) => {
   }
 
   // Code promo de bienvenue : premiere commande uniquement (toutes les commandes de ce panier)
-  const { welcomeDiscount, discountAmount } = require('../services/promo');
+  const { welcomeDiscount, discountAmount, deliveryDiscountAmount } = require('../services/promo');
   const promo = welcomeDiscount(buyer);
 
   for (const [restaurantId, dishItems] of Object.entries(groups)) {
@@ -87,7 +87,9 @@ router.post('/', auth, (req, res) => {
     const distKm = lat && lng ? calcDistance(lat, lng, restaurant.lat, restaurant.lng) : 2;
     const deliveryFee = hasActiveSubscription ? 0 : calcDeliveryFee(distKm);
     const discount = discountAmount(promo, subtotal);
-    const total = subtotal + deliveryFee - discount;
+    // Reduction livraison (code promo) : payee par WAYI, le livreur garde ses frais complets
+    const deliveryDiscount = deliveryDiscountAmount(promo, deliveryFee);
+    const total = subtotal + deliveryFee - discount - deliveryDiscount;
 
     const order = {
       id: `WY-${new Date().getFullYear()}-${String(orders.length + 1).padStart(4, '0')}`,
@@ -103,7 +105,8 @@ router.post('/', auth, (req, res) => {
       deliveryFee,
       freeDeliveryApplied: hasActiveSubscription,
       discount,
-      promoCode: discount > 0 ? promo.code : null,
+      deliveryDiscount,
+      promoCode: (discount + deliveryDiscount) > 0 ? promo.code : null,
       total,
       address: address || 'Adresse par défaut',
       landmark: landmark ? String(landmark).trim().slice(0, 200) : '',
