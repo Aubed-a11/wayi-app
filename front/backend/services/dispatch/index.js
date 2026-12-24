@@ -11,7 +11,7 @@ const { drivers, restaurants, PLATFORM_CONFIG, driversWithin } = require('../../
 
 const PING_TIMEOUT_MS = 20000;   // 20 s pour accepter ou refuser
 const RETRY_MS = 30000;          // nouvelle recherche si personne n'a ete trouve
-const MAX_TRIES = 60;            // environ 30 minutes de recherche
+const MAX_TRIES = 240;           // environ 2 heures de recherche
 const retryTimers = new Map();
 
 // Temps de preparation annonce par le restaurant ("25-35" -> 30 min)
@@ -176,4 +176,21 @@ function resumeDispatches(orders) {
   return n;
 }
 
-module.exports = { startDispatch, pingNext, declineByDriver, resumeDispatches, timingFor, prepMinutes, PING_TIMEOUT_MS };
+/**
+ * Un livreur vient de passer en ligne : on relance tout de suite la recherche
+ * pour les commandes qui attendent encore un livreur.
+ */
+function onDriverAvailable() {
+  let n = 0;
+  for (const o of require('../../data/store').orders) {
+    if (stillNeedsDriver(o) && o.status !== 'confirmed' && o.pingStatus !== 'pinging') {
+      o.dispatchTries = 0;
+      clearTimeout(retryTimers.get(o.id));
+      setTimeout(() => startDispatch(o), 500 + n * 300);
+      n++;
+    }
+  }
+  return n;
+}
+
+module.exports = { onDriverAvailable, startDispatch, pingNext, declineByDriver, resumeDispatches, timingFor, prepMinutes, PING_TIMEOUT_MS };
