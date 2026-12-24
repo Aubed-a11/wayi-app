@@ -9,6 +9,7 @@ import { Spinner } from '../components/UI';
 import { DynamicIcon, TASTE_META } from '../components/DynamicIcon';
 import { adminAPI } from '../api';
 import TelemarketingPanel from './TelemarketingPanel';
+import AmbassadorsPanel from './AmbassadorsPanel';
 import '../admin.css';
 import { Ico } from '../components/Ico3D';
 
@@ -46,6 +47,7 @@ const NAV = [
   ['menu', 'Plats', UtensilsCrossed, 'plats-locaux'],
   ['orders', 'Commandes', Receipt, 'commande'],
   ['drivers', 'Livreurs', Bike, 'scooter'],
+  ['ambassadors', 'Ambassadrices', Users, 'promo'],
   ['telemarketing', 'Télémarketing', PhoneCall, 'telephone'],
   ['mode', 'Mode', Shirt, 'sac'],
 ];
@@ -55,6 +57,7 @@ const TITLES = {
   menu: ['Plats', 'Tous les plats des restaurants, avec leur photo'],
   orders: ['Commandes', 'Suivi, paiements et attribution des livreurs'],
   drivers: ['Livreurs', 'Comptes, disponibilité et performance'],
+  ambassadors: ['Ambassadrices', 'Codes promo des ambassadrices, inscriptions et commandes'],
   telemarketing: ['Télémarketing', 'Relances et appels des partenaires'],
   mode: ['WAYI Mode', 'Ouverture au public, réglages des ventes et modération'],
 };
@@ -776,6 +779,7 @@ export default function AdminScreen() {
             </>
           )}
 
+          {tab === 'ambassadors' && <AmbassadorsPanel />}
           {tab === 'telemarketing' && <div className="bo-card"><TelemarketingPanel /></div>}
           {tab === 'mode' && <ModeAdmin />}
         </div>
