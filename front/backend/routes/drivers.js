@@ -194,6 +194,7 @@ router.put('/status', auth, driverAuth, (req, res) => {
   if (status === 'available' && !req.driver.momo) return res.status(403).json(MOMO_REQUIS);
   req.driver.status = status;
   if (lat && lng) req.driver.location = { lat, lng, updatedAt: new Date().toISOString() };
+  require('../data/store').applyFixedLocation(req.driver);
   if (status === 'available') { try { require('../services/dispatch').onDriverAvailable(); } catch (e) { console.error('[Dispatch]', e.message); } }
   res.json({ status, location: req.driver.location, message: `Statut mis à jour : ${status}` });
 });
@@ -203,13 +204,14 @@ router.put('/location', auth, driverAuth, (req, res) => {
   const { point } = require('../utils/tracking');
   const pos = point(req.body?.lat, req.body?.lng);
   if (!pos) return res.status(400).json({ error: 'Coordonnées invalides' });
-  const { lat, lng } = pos;
-  req.driver.location = { lat, lng, updatedAt: new Date().toISOString() };
+  req.driver.location = { lat: pos.lat, lng: pos.lng, updatedAt: new Date().toISOString() };
+  require('../data/store').applyFixedLocation(req.driver);
+  const { lat, lng } = req.driver.location;
 
   // Prolonge le trace des livraisons en cours, puis diffuse la position aux clients et restaurants qui suivent
   const { recordTrail } = require('../utils/tracking');
   const mine = orders.filter(o => o.driver?.id === req.driver.id && ['confirmed', 'preparing', 'ready', 'on_the_way'].includes(o.status));
-  mine.forEach(o => recordTrail(o, pos));
+  mine.forEach(o => recordTrail(o, { lat, lng }));
   try {
     const { getIO } = require('../services/realtime');
     const io = getIO();
