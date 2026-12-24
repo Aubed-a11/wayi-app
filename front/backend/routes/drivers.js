@@ -195,7 +195,7 @@ router.put('/status', auth, driverAuth, (req, res) => {
   req.driver.status = status;
   if (lat && lng) req.driver.location = { lat, lng, updatedAt: new Date().toISOString() };
   require('../data/store').applyFixedLocation(req.driver);
-  if (status === 'available') { try { require('../services/dispatch').onDriverAvailable(); } catch (e) { console.error('[Dispatch]', e.message); } }
+  if (status === 'available') { try { require('../services/dispatch').onDriverAvailable(req.driver.id); } catch (e) { console.error('[Dispatch]', e.message); } }
   res.json({ status, location: req.driver.location, message: `Statut mis à jour : ${status}` });
 });
 
