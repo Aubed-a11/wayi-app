@@ -48,7 +48,7 @@ router.post('/login-any', async (req, res) => {
     if (!email || !password) return res.status(400).json({ error: 'E-mail et mot de passe requis' });
     const match = (a) => a.email === email || (a.phone && a.phone === email);
     const ok = async (a) => a?.password && bcrypt.compare(password, a.password).catch(() => false);
-    const strip = ({ password: _, inbox: _inbox, fcmTokens: _fcm, ...rest }) => rest;
+    const strip = ({ password: _, inbox: _inbox, fcmTokens: _fcm, pendingEmail: _pe, ...rest }) => rest;
     const accounts = [];
 
     const user = users.find(match);
@@ -82,14 +82,20 @@ router.post('/register/start', async (req, res) => {
     }
     if (!name || !email || !password)
       return res.status(400).json({ error: 'Nom, e-mail et mot de passe requis' });
-
-    if (phone && users.find(u => u.phone === phone))
+    // Numero du client : le livreur l'appelle a la livraison (format Benin 01 XX XX XX XX)
+    if (phone !== undefined && String(phone).trim()) {
+      const ph = require('../utils/phone').normalizeBeninMomo(phone);
+      if (!ph) return res.status(400).json({ error: 'Numéro invalide. Exemple : 01 97 00 00 00' });
+      req.body.phone = ph;
+    }
+    const phoneN = req.body.phone;
+    if (phoneN && users.find(u => u.phone === phoneN))
       return res.status(409).json({ error: 'Ce numéro est déjà enregistré' });
     if (users.find(u => u.email === email))
       return res.status(409).json({ error: 'Cet e-mail est déjà enregistré' });
 
     const hashed = await bcrypt.hash(password, 10);
-    const code = createPendingRegistration(email, { name, phone, email, password: hashed, promo: promo ? { code: normPromo(promo.code), percent: promo.percent } : null });
+    const code = createPendingRegistration(email, { name, phone: phoneN, email, password: hashed, promo: promo ? { code: normPromo(promo.code), percent: promo.percent } : null });
 
     const emailResult = await sendEmail({
       to: email,
@@ -328,7 +334,7 @@ router.post('/social', async (req, res) => {
 router.get('/me', auth, (req, res) => {
   const user = users.find(u => u.id === req.user.id);
   if (!user) return res.status(404).json({ error: 'Utilisateur non trouvé' });
-  const { password: _, inbox: _inbox, fcmTokens: _fcm, ...safeUser } = user;
+  const { password: _, inbox: _inbox, fcmTokens: _fcm, pendingEmail: _pe, ...safeUser } = user;
   res.json(safeUser);
 });
 
@@ -380,16 +386,57 @@ router.delete('/me', auth, async (req, res) => {
   res.json({ message: 'Compte supprime definitivement.' });
 });
 
-// PUT /api/auth/me
+// PUT /api/auth/me : nom et telephone (l'e-mail se change avec un code, voir plus bas)
 router.put('/me', auth, (req, res) => {
   const user = users.find(u => u.id === req.user.id);
   if (!user) return res.status(404).json({ error: 'Utilisateur non trouvé' });
-  const { name, email, city } = req.body;
-  if (name) user.name = name;
-  if (email) user.email = email;
+  const { name, phone, city } = req.body || {};
+  if (name !== undefined) {
+    const n = String(name).trim().replace(/\s+/g, ' ');
+    if (n.length < 2 || n.length > 60) return res.status(400).json({ error: 'Ton nom doit faire entre 2 et 60 caractères.' });
+    user.name = n;
+  }
+  if (phone !== undefined) {
+    const { normalizeBeninMomo } = require('../utils/phone');
+    const ph = normalizeBeninMomo(phone);
+    if (ph === false || ph === null) return res.status(400).json({ error: 'Numéro invalide. Exemple : 01 97 00 00 00' });
+    if (users.some(u => u.id !== user.id && u.phone === ph)) return res.status(409).json({ error: 'Ce numéro est déjà utilisé par un autre compte.' });
+    user.phone = ph;
+  }
   if (city) user.city = city;
-  const { password: _, inbox: _inbox, fcmTokens: _fcm, ...safeUser } = user;
+  const { password: _, inbox: _inbox, fcmTokens: _fcm, pendingEmail: _pe, ...safeUser } = user;
   res.json({ user: safeUser, message: 'Profil mis à jour' });
+});
+
+// Changement d'e-mail : un code a 6 chiffres est envoye a la NOUVELLE adresse,
+// l'e-mail n'est remplace qu'une fois ce code saisi (valable 15 minutes, 5 essais).
+router.post('/me/email/start', auth, async (req, res) => {
+  const user = users.find(u => u.id === req.user.id);
+  if (!user) return res.status(404).json({ error: 'Utilisateur non trouvé' });
+  const email = String((req.body && req.body.email) || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return res.status(400).json({ error: 'Adresse e-mail invalide.' });
+  if (email === String(user.email || '').toLowerCase()) return res.status(400).json({ error: "C'est déjà ton adresse e-mail." });
+  if (users.some(u => u.id !== user.id && String(u.email || '').toLowerCase() === email)) return res.status(409).json({ error: 'Cette adresse est déjà utilisée par un autre compte.' });
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  user.pendingEmail = { email, code: await bcrypt.hash(code, 8), expiresAt: Date.now() + 15 * 60 * 1000, tries: 0 };
+  const r = await sendEmail({ to: email, subject: 'Confirme ta nouvelle adresse WAYI', html: mails.verificationCode({ name: user.name, code, context: 'pour confirmer ta nouvelle adresse e-mail WAYI' }) });
+  const failed = !r?.success;
+  res.json({ message: `Code envoyé à ${email}`, email, devCode: (failed || (r?.simulated && process.env.NODE_ENV !== 'production')) ? code : undefined });
+});
+
+router.post('/me/email/verify', auth, async (req, res) => {
+  const user = users.find(u => u.id === req.user.id);
+  if (!user) return res.status(404).json({ error: 'Utilisateur non trouvé' });
+  const pe = user.pendingEmail;
+  if (!pe) return res.status(400).json({ error: 'Aucun changement en attente. Recommence.' });
+  if (Date.now() > pe.expiresAt || pe.tries >= 5) { delete user.pendingEmail; return res.status(400).json({ error: 'Code expiré. Demande un nouveau code.' }); }
+  const ok = await bcrypt.compare(String((req.body && req.body.code) || '').trim(), pe.code).catch(() => false);
+  if (!ok) { pe.tries += 1; return res.status(400).json({ error: 'Code incorrect.' }); }
+  if (users.some(u => u.id !== user.id && String(u.email || '').toLowerCase() === pe.email)) { delete user.pendingEmail; return res.status(409).json({ error: 'Cette adresse est déjà utilisée par un autre compte.' }); }
+  user.email = pe.email;
+  delete user.pendingEmail;
+  const { password: _, inbox: _inbox, fcmTokens: _fcm, ...safeUser } = user;
+  res.json({ user: safeUser, token: signToken({ id: user.id, email: user.email }), message: 'Adresse e-mail mise à jour' });
 });
 
 // POST /api/auth/me/photo : photo de profil du client (facultative), envoyee en base64.
