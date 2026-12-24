@@ -394,6 +394,68 @@ router.get('/merchants', auth, adminAuth, (req, res) => {
 // ── Telemarketing : outil d'appels pour l'équipe WAYI ─────────────────────
 
 // GET /api/admin/telemarketing/targets?type=client|restaurant&segment=...
+// ─── Ambassadrices : codes promo et suivi des inscriptions / commandes ───
+function ambassadorStats(a) {
+  const { users, orders } = require('../data/store');
+  const code = a.code;
+  const people = users.filter(u => String(u.promo?.code || '').toUpperCase() === code).map(u => {
+    const mine = orders.filter(o => o.userId === u.id && o.status !== 'cancelled');
+    const batches = new Set(mine.map(o => o.batchId || o.id));
+    const withCode = mine.filter(o => String(o.promoCode || '').toUpperCase() === code);
+    return {
+      id: u.id, name: u.name, phone: u.phone || '', email: u.email || '', createdAt: u.createdAt || u.promo?.addedAt || null,
+      orders: batches.size, delivered: mine.filter(o => o.status === 'delivered').length,
+      spent: mine.reduce((t, o) => t + (o.total || 0), 0),
+      discount: withCode.reduce((t, o) => t + (o.discount || 0) + (o.deliveryDiscount || 0), 0),
+      lastOrderAt: mine.map(o => o.createdAt).sort().pop() || null,
+    };
+  }).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
+  const since = Date.now() - 24 * 3600 * 1000;
+  return {
+    ...a,
+    signups: people.length,
+    newToday: people.filter(p => p.createdAt && new Date(p.createdAt) > since).length,
+    buyers: people.filter(p => p.orders > 0).length,
+    orders: people.reduce((t, p) => t + p.orders, 0),
+    revenue: people.reduce((t, p) => t + p.spent, 0),
+    discount: people.reduce((t, p) => t + p.discount, 0),
+    people,
+  };
+}
+
+router.get('/ambassadors', auth, adminAuth, (req, res) => {
+  const { ambassadorCodes } = require('../data/store');
+  res.json({ ambassadors: ambassadorCodes.map(ambassadorStats) });
+});
+
+router.post('/ambassadors', auth, adminAuth, (req, res) => {
+  const { ambassadorCodes } = require('../data/store');
+  const PROMOS = require('../data/promos');
+  const name = String(req.body?.name || '').trim().slice(0, 60);
+  const code = String(req.body?.code || '').trim().toUpperCase().replace(/\s+/g, '');
+  const percent = Number(req.body?.percent ?? 15);
+  if (name.length < 2) return res.status(400).json({ error: "Indique le nom de l'ambassadrice." });
+  if (!/^[A-Z0-9]{4,20}$/.test(code)) return res.status(400).json({ error: 'Le code doit faire 4 à 20 lettres ou chiffres, sans espace ni tiret.' });
+  if (!(percent >= 1 && percent <= 50)) return res.status(400).json({ error: 'La réduction doit être entre 1 et 50 %.' });
+  if ([...PROMOS, ...ambassadorCodes].some(p => String(p.code).toUpperCase() === code)) return res.status(409).json({ error: 'Ce code existe déjà.' });
+  const a = {
+    code, name, phone: String(req.body?.phone || '').trim().slice(0, 30), email: String(req.body?.email || '').trim().slice(0, 120),
+    type: 'ambassadrice', percent, deliveryPercent: percent, deliveryOrders: 3, maxDiscount: null,
+    active: true, expiresAt: null, createdAt: new Date().toISOString(),
+    label: `-${percent} % sur les plats de ta première commande et -${percent} % sur la livraison de tes 3 premières commandes`,
+  };
+  ambassadorCodes.push(a);
+  res.status(201).json({ ambassador: ambassadorStats(a) });
+});
+
+router.put('/ambassadors/:code', auth, adminAuth, (req, res) => {
+  const { ambassadorCodes } = require('../data/store');
+  const a = ambassadorCodes.find(x => x.code === String(req.params.code).toUpperCase());
+  if (!a) return res.status(404).json({ error: 'Code introuvable' });
+  if (typeof req.body?.active === 'boolean') a.active = req.body.active;
+  res.json({ ambassador: ambassadorStats(a) });
+});
+
 router.get('/telemarketing/targets', auth, adminAuth, (req, res) => {
   const type = req.query.type === 'restaurant' ? 'restaurant' : 'client';
   const segment = req.query.segment || '';

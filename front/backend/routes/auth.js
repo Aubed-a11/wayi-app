@@ -95,7 +95,7 @@ router.post('/register/start', async (req, res) => {
       return res.status(409).json({ error: 'Cet e-mail est déjà enregistré' });
 
     const hashed = await bcrypt.hash(password, 10);
-    const code = createPendingRegistration(email, { name, phone: phoneN, email, password: hashed, promo: promo ? { code: normPromo(promo.code), percent: promo.percent } : null });
+    const code = createPendingRegistration(email, { name, phone: phoneN, email, password: hashed, promo: promo ? { code: normPromo(promo.code), percent: promo.percent, ...(promo.type === 'ambassadrice' ? { ambassador: promo.name } : {}) } : null });
 
     const emailResult = await sendEmail({
       to: email,
@@ -155,6 +155,15 @@ router.post('/register/verify', async (req, res) => {
     };
     users.push(newUser);
     deletePendingRegistration(email);
+    // Inscription via le code d'une ambassadrice : on prévient l'équipe WAYI
+    if (newUser.promo?.ambassador) {
+      const esc = (v) => String(v || '').replace(/[<>&"]/g, '');
+      sendEmail({
+        to: 'contact@wayibenin.com',
+        subject: `Nouvelle inscription avec le code ${newUser.promo.code} (${esc(newUser.promo.ambassador)})`,
+        html: `<p>Une nouvelle personne vient de créer son compte WAYI avec le code de l'ambassadrice <b>${esc(newUser.promo.ambassador)}</b> (${esc(newUser.promo.code)}).</p><p>Nom : ${esc(newUser.name)}<br>Téléphone : ${esc(newUser.phone)}<br>E-mail : ${esc(newUser.email)}</p><p>Le détail est dans le back office, onglet Ambassadrices.</p>`,
+      }).catch(() => {});
+    }
 
     const token = signToken({ id: newUser.id, email: newUser.email });
     const { password: _, inbox: _inbox, fcmTokens: _fcm, ...safeUser } = newUser;
