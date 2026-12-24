@@ -125,4 +125,27 @@ async function getFedapayTransaction(transactionId) {
   }
 }
 
-module.exports = { fedapayConfig, hasFedapayKeys, createFedapayPayment, getFedapayTransaction };
+// Depot (payout) du solde FedaPay vers un numero Mobile Money (ex. frais de livraison du livreur).
+// Necessite que les depots soient actives sur le compte FedaPay ; sinon FedaPay refuse
+// et l'appelant garde la somme dans le compte du livreur (reglement manuel en fin de journee).
+async function createFedapayPayout({ amount, phone, name, email, description }) {
+  const cfg = fedapayConfig();
+  if (bad(cfg.secret)) return { success: false, error: 'FedaPay non configure' };
+  const headers = { Authorization: `Bearer ${cfg.secret}`, 'Content-Type': 'application/json' };
+  const parts = String(name || 'Livreur WAYI').trim().split(/\s+/);
+  try {
+    const { data } = await axios.post(`${cfg.host}/v1/payouts`, {
+      amount: Math.round(amount), currency: { iso: 'XOF' }, description: description || 'Frais de livraison WAYI',
+      customer: { firstname: parts[0], lastname: parts.slice(1).join(' ') || parts[0], email: email || undefined,
+        phone_number: { number: phone, country: 'bj' } },
+    }, { headers, timeout: 20000 });
+    const payout = unwrap(data, 'payout');
+    if (!payout?.id) return { success: false, error: 'Reponse FedaPay inattendue' };
+    await axios.put(`${cfg.host}/v1/payouts/start`, { payouts: [{ id: payout.id, phone_number: { number: phone, country: 'bj' } }] }, { headers, timeout: 20000 });
+    return { success: true, payoutId: payout.id };
+  } catch (err) {
+    return { success: false, error: err.response?.data?.message || err.message };
+  }
+}
+
+module.exports = { fedapayConfig, hasFedapayKeys, createFedapayPayment, getFedapayTransaction, createFedapayPayout };
