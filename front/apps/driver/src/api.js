@@ -36,6 +36,14 @@ export const driversAPI = {
   orders: () => driverApi.get('/drivers/orders'),
   capture: (data) => driverApi.post('/drivers/capture', data),
   changePassword: (currentPassword, newPassword) => driverApi.put('/drivers/me/password', { currentPassword, newPassword }),
+  setMomo: (momo, network) => driverApi.put('/drivers/me/momo', { momo, network }),
+  compte: () => driverApi.get('/drivers/me/compte'),
+};
+
+// Mot de passe oublie : code a 6 chiffres envoye par e-mail (route commune a tous les comptes)
+export const authAPI = {
+  forgot: (email) => driverApi.post('/auth/forgot-password', { email }),
+  reset: (email, code, password) => driverApi.post('/auth/reset-password', { email, code, password }),
 };
 
 export default driverApi;
