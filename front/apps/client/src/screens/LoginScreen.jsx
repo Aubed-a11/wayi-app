@@ -85,6 +85,7 @@ export default function LoginScreen() {
     if (!form.name || !form.email || !form.password) { setError('Tous les champs sont requis'); return; }
     if (role === 'merchant' && (!form.restaurantName.trim() || !form.phone.trim())) { setError('Nom du restaurant et téléphone requis'); return; }
     if (role === 'driver' && !form.phone.trim()) { setError('Ton numéro de téléphone est requis'); return; }
+    if (role === 'client' && !form.phone.trim()) { setError('Ton numéro de téléphone est requis : le livreur t\'appelle à son arrivée.'); return; }
     if (form.password !== form.confirmPassword) { setError('Les mots de passe ne correspondent pas'); return; }
     if (form.password.length < 6) { setError('Le mot de passe doit faire au moins 6 caractères'); return; }
     setLoading(true);
@@ -368,7 +369,7 @@ export default function LoginScreen() {
               label: role === 'client' ? 'Prénom' : role === 'merchant' ? 'Ton nom (responsable)' : 'Nom complet',
               Icon: User, k: 'name', placeholder: role === 'client' ? 'Ton prénom' : 'Prénom et nom', autoComplete: role === 'client' ? 'given-name' : 'name',
             })}
-            {mode === 'register' && role !== 'client' && field({ label: 'Téléphone', Icon: Phone, k: 'phone', type: 'tel', placeholder: '+229 01 00 00 00 00', autoComplete: 'tel' })}
+            {mode === 'register' && field({ label: 'Téléphone', Icon: Phone, k: 'phone', type: 'tel', placeholder: '+229 01 00 00 00 00', autoComplete: 'tel', hint: role === 'client' ? 'Le livreur t\'appelle sur ce numéro à son arrivée.' : undefined })}
             {mode === 'register' && role !== 'client' && field({ label: role === 'merchant' ? 'Quartier du restaurant' : 'Zone où tu livres', Icon: MapPin, k: 'zone', placeholder: 'Ex : Cadjehoun, Calavi...' })}
             {mode === 'register' && role === 'driver' && (
               <div className="a7-field">

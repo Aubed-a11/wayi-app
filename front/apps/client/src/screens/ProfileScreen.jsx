@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Star, X, Camera, ChevronRight, Trash2, LogOut } from 'lucide-react';
+import { Star, X, Camera, ChevronRight, Trash2, LogOut, Pencil, User as UserIco, Phone, Mail, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { preparePhoto } from '../lib/photo';
 import { useApp } from '../context/AppContext';
@@ -38,6 +38,10 @@ export default function ProfileScreen() {
   const photoInput = useRef(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoMenu, setPhotoMenu] = useState(false);
+  // Modifier le profil : nom, telephone, e-mail (avec code envoye a la nouvelle adresse)
+  const [edit, setEdit] = useState(null); // null | { name, phone, email, step: 'form'|'code', code, devCode, busy, err, ok }
+  const openEdit = () => setEdit({ name: user?.name || '', phone: (user?.phone || '').replace(/^\+229/, ''), email: '', step: 'form', code: '', busy: false, err: '', ok: '' });
+  const upd = (patch) => setEdit(e => ({ ...e, ...patch }));
 
   // ── Abonnement client ────────────────────────────────────────
   const [subPlans, setSubPlans] = useState(null);
@@ -112,6 +116,33 @@ export default function ProfileScreen() {
     } catch (err) {
       toast.error(err.response?.data?.error || err.message || "Impossible d'envoyer la photo.");
     } finally { setPhotoBusy(false); }
+  };
+  const saveIdentity = async () => {
+    const name = edit.name.trim();
+    if (name.length < 2) return upd({ err: 'Indique ton nom.' });
+    upd({ busy: true, err: '', ok: '' });
+    try {
+      const { data } = await authAPI.updateProfile({ name, phone: edit.phone.trim() || undefined });
+      dispatch({ type: 'SET_USER', payload: { ...user, ...data.user } });
+      upd({ busy: false, ok: 'Profil enregistré.' });
+      toast.success('Profil mis à jour');
+    } catch (err) { upd({ busy: false, err: err.response?.data?.error || "Impossible d'enregistrer." }); }
+  };
+  const startEmail = async () => {
+    upd({ busy: true, err: '', ok: '' });
+    try {
+      const { data } = await authAPI.emailStart(edit.email.trim());
+      upd({ busy: false, step: 'code', devCode: data.devCode || '', code: data.devCode || '', ok: `Code envoyé à ${data.email}` });
+    } catch (err) { upd({ busy: false, err: err.response?.data?.error || "Impossible d'envoyer le code." }); }
+  };
+  const verifyEmail = async () => {
+    upd({ busy: true, err: '' });
+    try {
+      const { data } = await authAPI.emailVerify(edit.code.trim());
+      dispatch({ type: 'LOGIN', payload: { token: data.token, user: { ...user, ...data.user } } });
+      upd({ busy: false, step: 'form', email: '', code: '', ok: 'Adresse e-mail mise à jour.' });
+      toast.success('Adresse e-mail mise à jour');
+    } catch (err) { upd({ busy: false, err: err.response?.data?.error || 'Code incorrect.' }); }
   };
   const removePhoto = async () => {
     setPhotoMenu(false); setPhotoBusy(true);
@@ -328,6 +359,7 @@ export default function ProfileScreen() {
             </button>
             <h1>{user.name}</h1>
             <p>{user.email || user.phone}</p>
+            <button className="pf-edit" onClick={openEdit}><Pencil size={14} aria-hidden="true" /> Modifier mon profil</button>
             <div className="pf-badges">
               {subActive && <span className="pf-badge gold"><Ico name="abonnement" size={16} /> Abonné livraison</span>}
               {since && <span className="pf-badge">Membre depuis {since}</span>}
@@ -351,6 +383,14 @@ export default function ProfileScreen() {
               <span className="pf-live-dot" aria-hidden="true" />
               <span><b>{active.length > 1 ? `${active.length} commandes en cours` : 'Ta commande est en cours'}</b><small>Suis ton livreur en direct</small></span>
               <ChevronRight size={20} aria-hidden="true" />
+            </button>
+          )}
+
+          {!user.phone && (
+            <button className="pf-warn" onClick={openEdit}>
+              <Ico name="telephone" size={34} />
+              <span><b>Ajoute ton numéro de téléphone</b><small>Le livreur t'appelle à son arrivée.</small></span>
+              <ChevronRight size={18} aria-hidden="true" />
             </button>
           )}
 
@@ -387,6 +427,45 @@ export default function ProfileScreen() {
             <button className="pf-sheet-btn" onClick={() => photoInput.current?.click()}><Camera size={18} aria-hidden="true" /> Changer de photo</button>
             <button className="pf-sheet-btn danger" onClick={removePhoto}><Trash2 size={18} aria-hidden="true" /> Retirer la photo</button>
             <button className="pf-sheet-btn ghost" onClick={() => setPhotoMenu(false)}>Annuler</button>
+          </div>
+        </div>
+      )}
+      {edit && (
+        <div className="pf-sheet-bg" onClick={() => !edit.busy && setEdit(null)}>
+          <div className="pf-sheet pf-form" onClick={e => e.stopPropagation()}>
+            <div className="pf-form-head"><b>Modifier mon profil</b><button onClick={() => setEdit(null)} aria-label="Fermer"><X size={18} aria-hidden="true" /></button></div>
+            <label className="pf-field"><span>Nom</span>
+              <div><UserIco size={18} aria-hidden="true" /><input value={edit.name} onChange={e => upd({ name: e.target.value, err: '', ok: '' })} placeholder="Ton nom" autoComplete="name" /></div>
+            </label>
+            <label className="pf-field"><span>Téléphone</span>
+              <div><Phone size={18} aria-hidden="true" /><em>+229</em><input value={edit.phone} onChange={e => upd({ phone: e.target.value, err: '', ok: '' })} placeholder="01 97 00 00 00" inputMode="tel" autoComplete="tel" /></div>
+              <small>Le livreur t'appelle sur ce numéro à son arrivée.</small>
+            </label>
+            <button className="pf-save" onClick={saveIdentity} disabled={edit.busy}>{edit.busy && edit.step === 'form' && !edit.email ? <Spinner size={18} color="#fff" /> : 'Enregistrer'}</button>
+
+            <div className="pf-sep" />
+            <div className="pf-field"><span>Adresse e-mail</span>
+              <div className="pf-mail-now"><Mail size={18} aria-hidden="true" /><b>{user.email || 'Aucune'}</b></div>
+            </div>
+            {edit.step === 'form' ? (
+              <>
+                <label className="pf-field"><span>Nouvelle adresse</span>
+                  <div><Mail size={18} aria-hidden="true" /><input type="email" value={edit.email} onChange={e => upd({ email: e.target.value, err: '', ok: '' })} placeholder="nouvelle@exemple.com" autoComplete="email" /></div>
+                  <small>On t'envoie un code sur cette nouvelle adresse pour la confirmer.</small>
+                </label>
+                <button className="pf-save ghost" onClick={startEmail} disabled={edit.busy || !edit.email.trim()}>{edit.busy && edit.email ? <Spinner size={18} /> : 'Recevoir le code'}</button>
+              </>
+            ) : (
+              <>
+                <label className="pf-field"><span>Code reçu sur {edit.email}</span>
+                  <div><ShieldCheck size={18} aria-hidden="true" /><input value={edit.code} onChange={e => upd({ code: e.target.value.replace(/\D/g, '').slice(0, 6), err: '' })} placeholder="6 chiffres" inputMode="numeric" autoComplete="one-time-code" /></div>
+                </label>
+                <button className="pf-save" onClick={verifyEmail} disabled={edit.busy || edit.code.length !== 6}>{edit.busy ? <Spinner size={18} color="#fff" /> : 'Confirmer la nouvelle adresse'}</button>
+                <button className="pf-link" onClick={() => upd({ step: 'form', code: '', ok: '', err: '' })}>Changer d'adresse ou renvoyer un code</button>
+              </>
+            )}
+            {edit.err && <p className="pf-msg err">{edit.err}</p>}
+            {edit.ok && !edit.err && <p className="pf-msg ok">{edit.ok}</p>}
           </div>
         </div>
       )}
