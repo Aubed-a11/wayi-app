@@ -204,6 +204,9 @@ function getMenu({ period, category, search } = {}) {
       restaurants.find(r => r.id === d.restaurantId)?.name.toLowerCase().includes(q)
     );
   }
+  // Les restaurants a la plus grande formule passent en premier (Aholou, puis Ahossi, puis Ahovi)
+  const prio = (d) => restaurants.find(r => r.id === d.restaurantId)?.priorityScore ?? 50;
+  result = result.slice().sort((a, b) => prio(b) - prio(a));
 
   // Signaux de popularité : nombre de fois commandé et nombre de mises en favori,
   // calculés une seule fois sur l'ensemble des commandes/utilisateurs (pas seulement
@@ -912,9 +915,12 @@ function seedPartners() {
       partnersSeeded.push(photoKey);
       console.log(`[Store] ${RESTAURANT.name} : ${n} photo(s) de plats retiree(s)`);
     }
+    // Priorite d'affichage toujours alignee sur la formule (Aholou 80, Ahossi 70, Ahovi 60)
+    const prioScore = plan ? 50 + plan.priority * 10 : 60;
+    if (known && plan) known.priorityScore = prioScore;
     if (partnersSeeded.includes(RESTAURANT.id)) continue;
     if (!restaurants.find(r => r.id === RESTAURANT.id)) {
-      restaurants.push({ icon: 'utensils', rating: null, verified: true, priorityScore: 60, momoMtn: null, momoMoov: null,
+      restaurants.push({ icon: 'utensils', rating: null, verified: true, priorityScore: prioScore, momoMtn: null, momoMoov: null,
         createdAt: new Date().toISOString(), ...RESTAURANT, oldTaglines: undefined, oldPositions: undefined, plan: undefined, menuVersion: undefined, weeklyDishes: RESTAURANT.weeklyDishes, rotationOrder: RESTAURANT.rotationOrder });
     }
     for (const d of DISHES) {
