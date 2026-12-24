@@ -33,11 +33,51 @@ export function watchPosition(onPosition, onError) {
     return () => { stopped = true; if (id) BackgroundGeolocation.removeWatcher({ id }); };
   }
 
-  if (!navigator.geolocation) { onError('Géolocalisation non supportée par ce navigateur'); return () => {}; }
+  if (!navigator.geolocation) { onError(gpsMessage({ code: 0 })); return () => {}; }
+  let fails = 0;
   const wid = navigator.geolocation.watchPosition(
-    (pos) => onPosition({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
-    () => onError("Impossible d'accéder à ta position. Autorise la géolocalisation."),
-    { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 },
+    (pos) => { fails = 0; onPosition({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }); },
+    (err) => {
+      // Un délai dépassé pendant le suivi n'est pas grave : le navigateur réessaie tout seul.
+      if (err && err.code === 3 && ++fails < 4) return;
+      onError(gpsMessage(err));
+    },
+    { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 },
   );
   return () => navigator.geolocation.clearWatch(wid);
+}
+
+// Navigateurs intégrés (WhatsApp, Facebook, Instagram...) : la localisation y est souvent bloquée.
+export function inAppBrowser() {
+  const ua = navigator.userAgent || '';
+  return /FBAN|FBAV|FB_IAB|Instagram|Messenger|WhatsApp|Line\//i.test(ua);
+}
+
+// Message clair selon la vraie cause de l'échec.
+export function gpsMessage(err) {
+  if (!window.isSecureContext) return "La localisation ne marche que sur https://driver.wayibenin.com. Ouvre ce lien dans Chrome.";
+  if (inAppBrowser()) return "Tu es dans le navigateur de WhatsApp ou Facebook, qui bloque la position. Ouvre driver.wayibenin.com directement dans Chrome (menu ⋮ puis « Ouvrir dans Chrome »).";
+  if (!err || err.code === 0) return "Ce navigateur ne donne pas la position. Ouvre driver.wayibenin.com dans Chrome.";
+  if (err.code === 1) return "WAYI n'a pas le droit d'utiliser ta position. Dans Chrome, touche le cadenas à gauche de l'adresse, puis Autorisations, puis Position : choisis « Autoriser ». Recharge ensuite la page.";
+  if (err.code === 2) return "Ton téléphone ne trouve pas ta position. Active la Localisation (GPS) dans les réglages rapides du téléphone, puis réessaie.";
+  return "Ta position met trop de temps à arriver. Active la Localisation du téléphone, sors à l'air libre ou près d'une fenêtre, puis réessaie.";
+}
+
+// Position unique, robuste : GPS précis d'abord, puis position réseau (plus rapide à l'intérieur).
+export function getPositionOnce() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject({ code: 0 });
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve(p.coords),
+      (err) => {
+        if (err && err.code === 1) return reject(err);
+        navigator.geolocation.getCurrentPosition(
+          (p) => resolve(p.coords),
+          (err2) => reject(err2 || err),
+          { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 },
+        );
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
+  });
 }
