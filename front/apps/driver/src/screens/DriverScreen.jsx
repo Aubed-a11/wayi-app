@@ -67,6 +67,8 @@ export default function DriverScreen() {
   const [incomingPing, setIncomingPing] = useState(null);
   const [countdown, setCountdown] = useState(0);
   const [gpsError, setGpsError] = useState('');
+  const [gpsOk, setGpsOk] = useState(false);
+  const [posMsg, setPosMsg] = useState('');
   const [captureForm, setCaptureForm] = useState({ buildingType: '', accessDifficulty: '', notes: '' });
   const [captureSent, setCaptureSent] = useState(false);
   const [captureError, setCaptureError] = useState('');
@@ -149,12 +151,13 @@ export default function DriverScreen() {
     // Dans l'appli mobile, le partage continue en arriere-plan (voir lib/gps.js)
     watchIdRef.current = watchPosition(
       ({ latitude, longitude }) => {
+        setGpsOk(true); setGpsError('');
         const now = Date.now();
         if (now - lastSentRef.current < 4000) return; // throttle ~4s
         lastSentRef.current = now;
         driversAPI.updateLocation(latitude, longitude).catch(() => {});
       },
-      (msg) => setGpsError(msg),
+      (msg) => { setGpsOk(false); if (watchIdRef.current) { watchIdRef.current(); watchIdRef.current = null; } setGpsError(msg); },
     );
   }, []);
 
@@ -184,18 +187,14 @@ export default function DriverScreen() {
     setGpsError('');
 
     if (goingOnline) {
-      // Récupère une position initiale avant d'activer le statut
-      let coords;
+      // Position si le téléphone la donne vite ; sinon le livreur passe en ligne quand même
+      // et la partage plus tard (bouton dans la course acceptée).
+      let coords = null;
+      try { coords = await getPositionOnce(true); } catch { coords = null; }
       try {
-        coords = await getPositionOnce();
-      } catch (e) {
-        setGpsError(gpsMessage(e));
-        setTogglingStatus(false);
-        return;
-      }
-      try {
-        await driversAPI.setStatus('available', coords.latitude, coords.longitude);
-        startSharingLocation();
+        await driversAPI.setStatus('available', coords?.latitude, coords?.longitude);
+        if (coords) { setGpsOk(true); startSharingLocation(); }
+        else setPosMsg("Tu es en ligne sans position. Quand tu acceptes une course, partage ta position pour que le client te suive.");
         loadDashboard();
       } catch (err) {
         setGpsError(err.response?.data?.error || 'Impossible de passer en ligne pour le moment.');
@@ -211,6 +210,28 @@ export default function DriverScreen() {
         setTogglingStatus(false);
       }
     }
+  };
+
+  // Partage manuel de la position pendant une course
+  const shareMyPosition = async () => {
+    setPosMsg(''); setGpsError('');
+    try {
+      const c = await getPositionOnce();
+      await driversAPI.updateLocation(c.latitude, c.longitude);
+      setGpsOk(true); startSharingLocation();
+      setPosMsg('Position partagée : le client te suit en direct.');
+    } catch (e) {
+      setGpsError(gpsMessage(e) + " Tu peux aussi indiquer où tu es avec les boutons ci-dessous.");
+    }
+  };
+  const setManualPosition = async (where) => {
+    const tr = dashboard?.activeDelivery?.tracking;
+    const p = where === 'restaurant' ? tr?.restaurant : tr?.delivery;
+    if (p?.lat == null) { setGpsError("Ce point n'a pas de coordonnées sur la carte."); return; }
+    try {
+      await driversAPI.updateLocation(p.lat, p.lng);
+      setPosMsg(where === 'restaurant' ? 'Position mise à jour : au restaurant.' : 'Position mise à jour : chez le client.');
+    } catch { setGpsError("Impossible d'envoyer ta position pour le moment."); }
   };
 
   const acceptPing = async () => {
@@ -318,7 +339,7 @@ export default function DriverScreen() {
             <span className="dv-switch-ico">{togglingStatus ? <Spinner size={18} color={online ? '#1E9E5A' : '#fff'} /> : <Power size={20} aria-hidden="true" />}</span>
             <span className="dv-switch-txt">
               <b>{status === 'busy' ? 'En course' : online ? 'Tu es en ligne' : 'Passer en ligne'}</b>
-              <small>{status === 'busy' ? 'Termine la course pour te mettre hors ligne' : online ? 'Ta position est partagée. Touche pour passer hors ligne' : 'Ta position sera partagée pour recevoir des courses'}</small>
+              <small>{status === 'busy' ? 'Termine la course pour te mettre hors ligne' : online ? (gpsOk ? 'Ta position est partagée. Touche pour passer hors ligne' : 'Touche pour passer hors ligne') : 'Touche pour recevoir les courses'}</small>
             </span>
             {online && <i className="dv-live" />}
           </button>
@@ -336,6 +357,7 @@ export default function DriverScreen() {
               : "Ton compte est suspendu par l'administration. Contacte le support WAYI."}</div>
           )}
           {gpsError && <div className="dv-note warn">{gpsError}</div>}
+          {posMsg && !gpsError && <div className="dv-note ok">{posMsg}</div>}
 
           {tab === 'dashboard' && (
             <>
@@ -350,6 +372,16 @@ export default function DriverScreen() {
                     <div><span className="ico"><MapPin size={16} aria-hidden="true" /></span><p><small>Livraison</small><b>{active.address}</b></p></div>
                   </div>
                   <DeliveryPoint landmark={active.landmark} mapsLink={active.mapsLink} />
+                  {!gpsOk && (
+                    <div className="dv-share">
+                      <p><b>Partage ta position</b><small>Le client et le restaurant te suivent en direct sur la carte.</small></p>
+                      <button className="dv-btn" onClick={shareMyPosition}><MapPin size={18} aria-hidden="true" /> Partager ma position</button>
+                      <div className="dv-share-alt">
+                        <button onClick={() => setManualPosition('restaurant')}><Store size={16} aria-hidden="true" /> Je suis au restaurant</button>
+                        <button onClick={() => setManualPosition('client')}><MapPin size={16} aria-hidden="true" /> Je suis chez le client</button>
+                      </div>
+                    </div>
+                  )}
                   {(active.items || []).length > 0 && (
                     <div className="dv-items">{active.items.map((it, i) => <span key={i}><em>{it.qty}×</em> {it.name}</span>)}</div>
                   )}

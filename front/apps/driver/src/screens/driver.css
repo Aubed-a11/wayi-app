@@ -160,3 +160,12 @@
 .dv-row strong.plus { color: #1E9E5A; } .dv-row strong.moins { color: #D93A3A; }
 .dv-compte-mini { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; cursor: pointer; margin-top: 10px; font: inherit; }
 .dv-compte-mini p { margin: 0; display: flex; flex-direction: column; } .dv-compte-mini small { color: #6B7280; font-size: 12px; }
+
+/* Partage de position pendant une course */
+.dv-share{margin:12px 0;padding:14px;border-radius:16px;background:#FFF4EA;border:1px solid #FFD9B8;display:flex;flex-direction:column;gap:10px}
+.dv-share p{margin:0;display:flex;flex-direction:column;gap:2px}
+.dv-share p b{font-size:15px}
+.dv-share p small{color:#7a6a5d;font-size:12.5px}
+.dv-share .dv-btn{margin:0}
+.dv-share-alt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dv-share-alt button{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px;border-radius:12px;border:1px solid #E8D5C4;background:#fff;font:600 12.5px inherit;color:#3a2a1e;cursor:pointer}
