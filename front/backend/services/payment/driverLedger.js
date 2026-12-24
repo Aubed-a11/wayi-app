@@ -43,8 +43,13 @@ function recordDelivery(order, driver) {
   const ref = order.orderNumber || order.id.slice(0, 8);
   if (order.paymentMethod === 'cash') {
     // Especes : le livreur a tout encaisse, il doit la part de WAYI
-    return add(driver, { orderId: order.id, type: 'part_wayi', amount: -wayi,
+    const line = add(driver, { orderId: order.id, type: 'part_wayi', amount: -wayi,
       label: `Course ${ref} payée en espèces : 5 % dus à WAYI sur ${fee} F de frais de livraison` });
+    // Code promo : le client a paye moins en especes, WAYI rembourse la remise au livreur
+    const remise = (order.discount || 0) + (order.deliveryDiscount || 0);
+    if (remise > 0) add(driver, { orderId: order.id, type: 'remise_client', amount: remise,
+      label: `Course ${ref} : remise code promo ${order.promoCode || ''} rendue par WAYI (${remise} F)` });
+    return line;
   }
   // Paiement en ligne : WAYI doit les frais au livreur, puis tente le depot automatique
   const due = add(driver, { orderId: order.id, type: 'frais_dus', amount: net,
