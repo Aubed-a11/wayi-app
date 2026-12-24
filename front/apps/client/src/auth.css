@@ -271,3 +271,13 @@
 .a7 .a7-mq-photo { width: 124px; height: 93px; border-radius: 20px; border: 3px solid rgba(255, 255, 255, .88); position: relative; }
 .a7 .a7-mq-photo img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none !important; object-fit: cover; object-position: center; }
 .a7 .a7-marquee { margin-left: -56px; margin-right: -56px; }
+
+/* Photo de profil facultative a l'inscription */
+.a7-avatar-pick { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 18px; background: #FBF7F3; border: 1.5px dashed #EFD9C6; }
+.a7-avatar { width: 56px; height: 56px; border-radius: 50%; border: 3px solid #fff; background: linear-gradient(140deg, #FFF4EB, #FFD9BC); color: #C2410C; display: grid; place-items: center; cursor: pointer; padding: 0; flex-shrink: 0; box-shadow: 0 6px 14px rgba(150, 80, 30, .15); overflow: hidden; }
+.a7-avatar img { width: 100% !important; height: 100% !important; max-width: none !important; object-fit: cover; }
+.a7-avatar-pick > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.a7-avatar-pick b { font-size: 13.5px; color: var(--ink); }
+.a7-avatar-pick small { font-size: 11.5px; color: var(--gray); line-height: 1.35; }
+.a7-avatar-add { border: 0; background: #fff; color: var(--brand-dark); font: 700 12.5px var(--font-body); padding: 8px 12px; border-radius: 999px; cursor: pointer; box-shadow: 0 3px 10px rgba(150, 80, 30, .12); }
+.a7-avatar-x { width: 32px; height: 32px; border-radius: 50%; border: 0; background: #fff; color: #8E847D; display: grid; place-items: center; cursor: pointer; }
