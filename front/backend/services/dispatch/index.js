@@ -77,6 +77,8 @@ function startDispatch(order, restaurant) {
   if (!restaurant || order.driver) return;
   if (!order.readyAt) order.readyAt = new Date(Date.now() + prepMinutes(restaurant) * 60000).toISOString();
   order.dispatchTries = (order.dispatchTries || 0) + 1;
+  // Nouveau tour : les livreurs qui n'avaient pas répondu à temps redeviennent candidats
+  order.missedBy = [];
   order.pingCandidates = rankCandidates(order, restaurant);
   order.pingedDriverId = null;
   order.pingExpiresAt = null;
@@ -132,7 +134,8 @@ function pingNext(order) {
   setTimeout(() => {
     if (order.driver) return;
     if (order.pingedDriverId === driverId && order.pingStatus === 'pinging') {
-      order.declinedBy = [...new Set([...(order.declinedBy || []), driverId])]; // ne pas le relancer tout de suite
+      // Pas de réponse : on passe au suivant pour ce tour seulement ; il sera reproposé au tour suivant.
+      order.missedBy = [...new Set([...(order.missedBy || []), driverId])];
       pingNext(order);
     }
   }, PING_TIMEOUT_MS);
@@ -169,6 +172,7 @@ function resumeDispatches(orders) {
     if (stillNeedsDriver(o) && o.status !== 'confirmed' && (o.dispatchTries || 0) < MAX_TRIES) {
       o.pingStatus = 'unassigned';
       o.pingedDriverId = null;
+      o.declinedBy = []; // après redémarrage, tout le monde est reproposé
       setTimeout(() => startDispatch(o), 5000 + n * 500);
       n++;
     }
@@ -180,10 +184,11 @@ function resumeDispatches(orders) {
  * Un livreur vient de passer en ligne : on relance tout de suite la recherche
  * pour les commandes qui attendent encore un livreur.
  */
-function onDriverAvailable() {
+function onDriverAvailable(driverId) {
   let n = 0;
   for (const o of require('../../data/store').orders) {
     if (stillNeedsDriver(o) && o.status !== 'confirmed' && o.pingStatus !== 'pinging') {
+      if (driverId) o.declinedBy = (o.declinedBy || []).filter(id => id !== driverId);
       o.dispatchTries = 0;
       clearTimeout(retryTimers.get(o.id));
       setTimeout(() => startDispatch(o), 500 + n * 300);
