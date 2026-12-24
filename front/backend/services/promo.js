@@ -1,6 +1,6 @@
 // Codes promo de bienvenue : plats de la 1re commande, livraison des N premieres
 const PROMOS = require('../data/promos');
-const { orders } = require('../data/store');
+const { orders, ambassadorCodes } = require('../data/store');
 
 const norm = (c) => String(c || '').trim().toUpperCase().replace(/\s+/g, '');
 
@@ -8,7 +8,7 @@ const norm = (c) => String(c || '').trim().toUpperCase().replace(/\s+/g, '');
 function findPromo(code) {
   const c = norm(code);
   if (!c) return null;
-  const p = PROMOS.find(x => norm(x.code) === c);
+  const p = [...PROMOS, ...ambassadorCodes].find(x => norm(x.code) === c);
   if (!p || p.active === false) return null;
   if (p.expiresAt && new Date(p.expiresAt + 'T23:59:59') < new Date()) return null;
   return p;
