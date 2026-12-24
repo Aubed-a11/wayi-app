@@ -50,7 +50,7 @@ const FAQ = [
   {
     id: 'promo', sujet: 'Code promo',
     re: /(code|coupon).{0,12}(promo|reduc|remise)|(promo|reduction|remise|reduc).{0,20}(premiere|1ere|inscription|bienvenue)/,
-    answer: () => `À l'inscription, tu peux saisir un code promo : il te donne une réduction sur le prix des plats de ta première commande (par exemple -20 %). La réduction apparaît dans le récapitulatif avant de payer. Si ta première commande est annulée, elle reste valable pour la suivante.`,
+    answer: () => `À l'inscription, tu peux saisir un code promo : avec WAYI20, tu as -20 % sur les plats de ta première commande et -20 % sur les frais de livraison de tes 3 premières commandes. La réduction apparaît dans le récapitulatif avant de payer. Une commande annulée ne compte pas.`,
   },
   {
     id: 'frais', sujet: 'Frais de livraison',

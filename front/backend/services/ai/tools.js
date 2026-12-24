@@ -209,9 +209,9 @@ function cartSummary(user, cart, pos = null) {
   const farthest = Math.max(0, ...restaurants.map(r => r._km || 0));
   restaurants.forEach(r => delete r._km);
   const fees = restaurants.reduce((s, r) => s + r.frais_livraison, 0);
-  const { welcomeDiscount, discountAmount } = require('../promo');
+  const { welcomeDiscount, discountAmount, deliveryDiscountAmount } = require('../promo');
   const promo = welcomeDiscount(user);
-  const reduction = promo ? restaurants.reduce((sum, r) => sum + discountAmount(promo, r.sous_total), 0) : 0;
+  const reduction = promo ? restaurants.reduce((sum, r) => sum + discountAmount(promo, r.sous_total) + deliveryDiscountAmount(promo, r.frais_livraison), 0) : 0;
   return {
     vide: cart.length === 0,
     restaurants,
