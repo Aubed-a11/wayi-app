@@ -281,3 +281,9 @@
 .a7-avatar-pick small { font-size: 11.5px; color: var(--gray); line-height: 1.35; }
 .a7-avatar-add { border: 0; background: #fff; color: var(--brand-dark); font: 700 12.5px var(--font-body); padding: 8px 12px; border-radius: 999px; cursor: pointer; box-shadow: 0 3px 10px rgba(150, 80, 30, .12); }
 .a7-avatar-x { width: 32px; height: 32px; border-radius: 50%; border: 0; background: #fff; color: #8E847D; display: grid; place-items: center; cursor: pointer; }
+
+/* Le defilement des photos deborde de l'ecran sans laisser de vide ni de bord coupe visible */
+.a7 .a7-hero { overflow: hidden; }
+.a7 .a7-marquee { margin-left: -80px; margin-right: -80px; }
+.app-shell .a7 .a7-marquee, .app-shell .a7 .a7-mq-row, .app-shell .a7 .a7-mq-track { max-width: none !important; }
+.app-shell .a7 .a7-marquee { width: calc(100% + 160px); }
