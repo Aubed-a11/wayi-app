@@ -14,6 +14,9 @@ const { declineByDriver } = require('../services/dispatch');
 const { notify } = require('../services/notifications');
 
 const router = express.Router();
+const ledger = require('../services/payment/driverLedger');
+const { normalizeBeninMomo } = require('../utils/phone');
+const MOMO_REQUIS = { error: 'Enregistre d\'abord ton numéro Mobile Money dans ton espace pour recevoir des courses.', code: 'momo_requis' };
 
 const driverAuth = (req, res, next) => {
   if (req.user.role !== 'driver') return res.status(403).json({ error: 'Accès réservé aux livreurs Wayi' });
@@ -146,14 +149,15 @@ router.get('/dashboard', auth, driverAuth, (req, res) => {
   const beninDay = (iso) => new Date(iso).toLocaleDateString('fr-CA', { timeZone: 'Africa/Porto-Novo' });
   const today = beninDay(new Date().toISOString());
   const deliveredToday = myOrders.filter(o => o.status === 'delivered' && o.deliveredAt && beninDay(o.deliveredAt) === today);
-  const todayEarnings = deliveredToday.reduce((s, o) => s + Math.round((o.deliveryFee || 0) * 0.80), 0);
+  const todayEarnings = deliveredToday.reduce((s, o) => s + ledger.driverGain(o), 0);
 
   // Commande(s) actuellement "pingées" vers ce livreur
   const incomingPing = orders.find(o => o.pingedDriverId === d.id && o.pingStatus === 'pinging' && !o.driver);
   const activeDelivery = orders.find(o => o.driver?.id === d.id && ['pending', 'confirmed', 'preparing', 'ready', 'on_the_way'].includes(o.status));
 
   res.json({
-    driver: { name: d.name, avatar: d.avatar, vehicle: d.vehicle, status: d.status, rating: d.stats.rating, suspended: !!d.suspended, pendingApproval: !!d.pendingApproval },
+    driver: { name: d.name, avatar: d.avatar, vehicle: d.vehicle, status: d.status, rating: d.stats.rating, suspended: !!d.suspended, pendingApproval: !!d.pendingApproval, momo: d.momo || null },
+    compte: { balance: ledger.balanceOf(d) },
     stats: {
       todayDeliveries: deliveredToday.length,
       todayEarnings,
@@ -165,7 +169,7 @@ router.get('/dashboard', auth, driverAuth, (req, res) => {
     incomingPing: incomingPing ? {
       orderId: incomingPing.id, restaurantName: incomingPing.restaurantName, restaurantIcon: incomingPing.restaurantIcon,
       address: incomingPing.address, landmark: incomingPing.landmark || '', mapsLink: incomingPing.mapsLink || null, deliveryFee: incomingPing.deliveryFee,
-      estimatedEarnings: Math.round((incomingPing.deliveryFee || 0) * 0.80),
+      estimatedEarnings: ledger.driverGain(incomingPing),
       expiresAt: incomingPing.pingExpiresAt,
       ...require('../services/dispatch').timingFor(incomingPing, incomingPing.pingedTravelMinutes || 0),
     } : null,
@@ -187,6 +191,7 @@ router.put('/status', auth, driverAuth, (req, res) => {
   if (status === 'available' && req.driver.suspended) {
     return res.status(403).json({ error: 'Ton compte est suspendu pour le moment. Contacte le support Wayi.' });
   }
+  if (status === 'available' && !req.driver.momo) return res.status(403).json(MOMO_REQUIS);
   req.driver.status = status;
   if (lat && lng) req.driver.location = { lat, lng, updatedAt: new Date().toISOString() };
   res.json({ status, location: req.driver.location, message: `Statut mis à jour : ${status}` });
@@ -240,6 +245,7 @@ router.put('/orders/:orderId/accept', auth, driverAuth, (req, res) => {
   if (!order) return res.status(404).json({ error: 'Commande introuvable' });
   if (order.driver) return res.status(409).json({ error: 'Commande déjà prise en charge' });
   if (req.driver.suspended) return res.status(403).json({ error: 'Ton compte est suspendu pour le moment.' });
+  if (!req.driver.momo) return res.status(403).json(MOMO_REQUIS);
   if (['cancelled', 'delivered'].includes(order.status)) return res.status(409).json({ error: "Cette commande n'est plus disponible" });
   // Seul le livreur actuellement pingé (ou n'importe quel dispo si plus personne à ping) peut accepter
   if (order.pingedDriverId && order.pingedDriverId !== req.driver.id) {
@@ -259,7 +265,7 @@ router.put('/orders/:orderId/accept', auth, driverAuth, (req, res) => {
 
   try { const push = require('../services/push'); push.toRestaurant(order, 'driver_assigned'); push.driverAssignedToClient(order); } catch {}
 
-  res.json({ message: 'Commande acceptée !', order, estimatedEarnings: Math.round((order.deliveryFee || 0) * 0.80) });
+  res.json({ message: 'Commande acceptée !', order, estimatedEarnings: ledger.driverGain(order) });
 });
 
 // PUT /api/drivers/orders/:orderId/decline — décliner → passe au livreur suivant
@@ -310,12 +316,14 @@ router.put('/orders/:orderId/complete', auth, driverAuth, (req, res) => {
     order.paidAt = new Date().toISOString();
   }
   const receipt = generateReceipt(order);
+  // Compte du livreur : 5 % dus a WAYI (especes) ou frais dus par WAYI (paiement en ligne)
+  const ligne = ledger.recordDelivery(order, req.driver);
 
   // Le livreur redevient disponible pour une nouvelle commande
   const otherActive = orders.some(o => o.id !== order.id && o.driver?.id === req.driver.id && ['confirmed', 'preparing', 'ready', 'on_the_way'].includes(o.status));
   if (!otherActive) req.driver.status = 'available';
   req.driver.stats.totalDeliveries = (req.driver.stats.totalDeliveries || 0) + 1;
-  req.driver.stats.monthlyEarnings = (req.driver.stats.monthlyEarnings || 0) + Math.round((order.deliveryFee || 0) * 0.80);
+  req.driver.stats.monthlyEarnings = (req.driver.stats.monthlyEarnings || 0) + ledger.driverGain(order);
 
   try {
     const { emitOrderStatusChange } = require('../services/realtime');
@@ -330,7 +338,24 @@ router.put('/orders/:orderId/complete', auth, driverAuth, (req, res) => {
     }
   } catch {}
 
-  res.json({ message: 'Commande livrée, merci pour ta course !', order, receipt });
+  res.json({ message: 'Commande livrée, merci pour ta course !', order, receipt, compte: { ligne, balance: ledger.balanceOf(req.driver) } });
+});
+
+
+
+// PUT /api/drivers/me/momo — numero Mobile Money du livreur (obligatoire avant toute course)
+router.put('/me/momo', auth, driverAuth, (req, res) => {
+  const momo = normalizeBeninMomo(req.body?.momo);
+  if (!momo) return res.status(400).json({ error: 'Numéro Mobile Money invalide (ex. 01 97 00 00 00)' });
+  const network = ['mtn', 'moov', 'celtiis'].includes(req.body?.network) ? req.body.network : null;
+  req.driver.momo = momo;
+  req.driver.momoNetwork = network;
+  res.json({ message: 'Numéro Mobile Money enregistré', momo, network });
+});
+
+// GET /api/drivers/me/compte — solde et historique (5 % dus a WAYI, frais dus par WAYI, versements)
+router.get('/me/compte', auth, driverAuth, (req, res) => {
+  res.json({ momo: req.driver.momo || null, momoNetwork: req.driver.momoNetwork || null, ...ledger.summary(req.driver) });
 });
 
 module.exports = router;

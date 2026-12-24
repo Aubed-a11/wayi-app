@@ -296,8 +296,26 @@ router.get('/drivers/performance', auth, adminAuth, (req, res) => {
   res.json({
     globalAvgDeliveryMinutes: (() => { const v = getGlobalAvgDeliveryMinutes(); return v !== null ? Math.round(v) : null; })(),
     benchmarks: PERFORMANCE_BENCHMARKS,
-    drivers: getDriverPerformance().sort((a, b) => (b.underperforming - a.underperforming) || (b.avgDeliveryMinutes || 0) - (a.avgDeliveryMinutes || 0)),
+    drivers: getDriverPerformance().map(p => { const dr = drivers.find(x => x.id === p.id); return { ...p, momo: dr?.momo || null, balance: dr ? require('../services/payment/driverLedger').balanceOf(dr) : 0 }; }).sort((a, b) => (b.underperforming - a.underperforming) || (b.avgDeliveryMinutes || 0) - (a.avgDeliveryMinutes || 0)),
   });
+});
+
+// POST /api/admin/drivers/:id/solder — point de fin de journee : compte du livreur remis a zero
+router.post('/drivers/:id/solder', auth, adminAuth, (req, res) => {
+  const ledger = require('../services/payment/driverLedger');
+  const driver = drivers.find(d => d.id === req.params.id);
+  if (!driver) return res.status(404).json({ error: 'Livreur introuvable' });
+  const ligne = ledger.settle(driver, req.admin?.name || 'Admin WAYI', (req.body?.note || '').slice(0, 120));
+  if (!ligne) return res.json({ message: 'Compte déjà à zéro', balance: 0 });
+  res.json({ message: 'Compte du livreur soldé', ligne, balance: ledger.balanceOf(driver) });
+});
+
+// GET /api/admin/drivers/:id/compte — historique du compte d'un livreur
+router.get('/drivers/:id/compte', auth, adminAuth, (req, res) => {
+  const ledger = require('../services/payment/driverLedger');
+  const driver = drivers.find(d => d.id === req.params.id);
+  if (!driver) return res.status(404).json({ error: 'Livreur introuvable' });
+  res.json({ momo: driver.momo || null, ...ledger.summary(driver) });
 });
 
 // PUT /api/admin/drivers/:id/suspend — exclure un livreur sous-performant (ne reçoit plus de commandes)
