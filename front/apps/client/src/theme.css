@@ -845,3 +845,28 @@ html, body, #root, .app-shell, .screen { background: #FFFDFB; }
 .pf-sheet-btn { width: 100%; height: 52px; border-radius: 16px; border: 0; background: #FFF1E5; color: #1E1916; font: 700 14.5px var(--font-body); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
 .pf-sheet-btn.danger { background: #FFF1EF; color: #C2362B; }
 .pf-sheet-btn.ghost { background: none; color: #8E847D; }
+/* Profil : modification du nom, du telephone et de l'e-mail */
+.nav-photo { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; max-width: none; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .18); }
+.nav-item.active .nav-photo { border-color: var(--brand); }
+.pf-edit { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer; background: #fff; color: #1E1916; font: 700 12.5px var(--font-body); padding: 8px 14px; border-radius: 999px; box-shadow: 0 6px 14px rgba(80, 20, 5, .2); }
+.pf-warn { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 16px; padding: 12px 14px; border-radius: 20px; border: 1.5px solid #FFD8BD; background: #FFF6EE; cursor: pointer; text-align: left; font-family: var(--font-body); color: #1E1916; }
+.pf-warn > span { flex: 1; display: flex; flex-direction: column; } .pf-warn b { font-size: 14px; } .pf-warn small { font-size: 12px; color: #8E847D; }
+.pf-form { align-items: stretch !important; gap: 12px !important; max-height: 92vh; overflow-y: auto; }
+.pf-form-head { display: flex; align-items: center; justify-content: space-between; }
+.pf-form-head b { font-size: 18px; font-weight: 800; }
+.pf-form-head button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: #F6F0EB; display: grid; place-items: center; cursor: pointer; }
+.pf-field { display: flex; flex-direction: column; gap: 6px; }
+.pf-field > span { font-size: 12.5px; font-weight: 700; color: #5E544E; padding-left: 4px; }
+.pf-field > div { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; border-radius: 16px; background: #FBF7F3; border: 1.5px solid #EFE5DC; color: #B4A79D; }
+.pf-field > div:focus-within { border-color: var(--brand-mid); background: #fff; }
+.pf-field em { font-style: normal; font-weight: 700; color: #5E544E; font-size: 14.5px; }
+.pf-field input { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; height: 100%; font: 500 15px var(--font-body); color: #1E1916; outline: none; }
+.pf-field small { font-size: 11.5px; color: #8E847D; padding-left: 4px; }
+.pf-mail-now b { font-size: 14.5px; color: #1E1916; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-save { height: 52px; border-radius: 16px; border: 0; cursor: pointer; background: linear-gradient(160deg, #FF8A2B, #E4570A); color: #fff; font: 700 15px var(--font-body); display: grid; place-items: center; box-shadow: 0 10px 22px rgba(242, 105, 13, .28); }
+.pf-save:disabled { opacity: .55; }
+.pf-save.ghost { background: #FFF1E5; color: #A8321F; box-shadow: none; }
+.pf-link { border: 0; background: none; color: #8E847D; font: 600 12.5px var(--font-body); cursor: pointer; }
+.pf-sep { height: 1px; background: #F3ECE6; margin: 6px 0; }
+.pf-msg { margin: 0; font-size: 13px; font-weight: 600; text-align: center; }
+.pf-msg.err { color: #C2362B; } .pf-msg.ok { color: #1E9E5A; }
