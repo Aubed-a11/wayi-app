@@ -234,7 +234,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       Field(label: 'Confirmer le mot de passe', icon: Ic.lock, controller: _confirm, hint: 'Retape ton mot de passe', password: true, action: TextInputAction.done, onSubmitted: (_) => _sendCode()),
       if (_role == Role.client) ...[
         gap,
-        Field(label: 'Code promo (facultatif)', icon: Ic.ticket, controller: _promo, hint: 'Ex : WAYI20', helper: 'Une réduction sur ta première commande.', action: TextInputAction.done, onSubmitted: (_) => _sendCode()),
+        Field(label: 'Code promo (facultatif)', icon: Ic.ticket, controller: _promo, hint: 'Ton code promo, si tu en as un', action: TextInputAction.done, onSubmitted: (_) => _sendCode()),
       ],
       const SizedBox(height: 20),
       if (_error != null) ...[Notice(_error!), const SizedBox(height: 16)],
