@@ -207,3 +207,53 @@
   .mr-stats { grid-template-columns: repeat(4, 1fr); }
 }
 .screen.mr { background: #F6F7F9; }
+
+/* ════════ Finition chic (24/12/2026) ════════ */
+.mr { background: #FBF8F5; }
+.mr-nav-brand, .mr-nav-foot { display: none; }
+.mr-nav { left: 10px !important; right: 10px !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px) !important; border-radius: 24px !important;
+  background: rgba(255, 255, 255, .92) !important; backdrop-filter: blur(16px); border: 1px solid #F1E7DE; box-shadow: 0 16px 36px rgba(60, 25, 5, .14) !important; padding: 8px 4px !important; }
+.mr-nav button span { padding: 3px 14px !important; }
+.mr-nav button .ico3d { filter: grayscale(.4) opacity(.72); transition: filter .2s, transform .25s; }
+.mr-nav button.on .ico3d { filter: drop-shadow(0 4px 6px rgba(242, 105, 13, .3)); transform: scale(1.08); }
+.mr-nav button.on span { background: linear-gradient(180deg, #FFF1E5, #FFE2CC) !important; }
+.mr-order, .mr-dish, .mr-card { border-color: #F1E9E2 !important; box-shadow: 0 10px 26px rgba(60, 25, 5, .06) !important; }
+.mr-order.new { box-shadow: 0 14px 30px rgba(242, 105, 13, .16) !important; }
+.mr-hero { background: radial-gradient(120% 120% at 100% 0%, #FF9A45 0%, #F2690D 45%, #A8321F 100%) !important; }
+
+/* Ordinateur : vraie barre laterale et contenu sur deux colonnes */
+@media (min-width: 1024px) {
+  .mr-nav { position: fixed !important; left: 0 !important; top: 0 !important; bottom: 0 !important; right: auto !important; width: 248px; border-radius: 0 !important; border: 0 !important;
+    display: flex !important; flex-direction: column; gap: 4px; padding: 22px 14px !important; backdrop-filter: none;
+    background: radial-gradient(140% 60% at 0% 0%, #2A1D16 0%, #16120F 55%, #100D0B 100%) !important; box-shadow: none !important; }
+  .mr-nav-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 22px; color: #fff; }
+  .mr-nav-brand img { width: 42px; height: 42px; border-radius: 12px; }
+  .mr-nav-brand b { display: block; font-size: 18px; font-weight: 800; letter-spacing: .5px; }
+  .mr-nav-brand small { font-size: 12px; color: rgba(255, 255, 255, .55); }
+  .mr-nav button { flex-direction: row !important; justify-content: flex-start; gap: 12px !important; padding: 8px 10px; border-radius: 14px; color: rgba(255, 255, 255, .72) !important; font-size: 14px !important; font-weight: 600 !important; transition: background .2s; }
+  .mr-nav button:hover { background: rgba(255, 255, 255, .06); color: #fff !important; }
+  .mr-nav button span { width: 38px; height: 38px; padding: 0 !important; border-radius: 12px !important; display: grid !important; place-items: center; background: rgba(255, 255, 255, .06) !important; }
+  .mr-nav button.on { background: linear-gradient(90deg, #F2690D, #C2410C); color: #fff !important; box-shadow: 0 10px 22px rgba(242, 105, 13, .3); }
+  .mr-nav button.on span { background: rgba(255, 255, 255, .2) !important; }
+  .mr-nav button .ico3d { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)) !important; transform: none !important; }
+  .mr-nav button span em { border-color: #16120F !important; }
+  .mr-nav-foot { display: block; margin-top: auto; padding: 14px 10px 0; border-top: 1px solid rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .55); font-size: 12.5px; font-weight: 600; }
+  .mr-scroll { margin-left: 248px; padding-bottom: 40px; }
+  .mr-wrap { max-width: 1120px; padding-left: 32px; padding-right: 32px; }
+  .mr-hero { margin: 22px 32px 0; border-radius: 28px; padding-bottom: 26px; }
+  .mr-hero .mr-wrap { padding-left: 10px; padding-right: 10px; }
+  .mr-body { padding-top: 22px; }
+  .mr-orders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .mr-orders .mr-order { margin-bottom: 0; }
+  .mr-dishes { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)) !important; gap: 16px !important; }
+  .mr-dish-photo { height: 160px !important; }
+}
+@media (min-width: 1024px) {
+  .app-shell .screen.mr { max-width: none !important; margin: 0 !important; box-shadow: none !important; }
+  .mr-nav button span { background: rgba(255, 255, 255, .92) !important; }
+  .mr-nav button .ico3d { filter: none !important; }
+  .mr-nav button.on span { background: #fff !important; }
+}
+.mr-logo { background: linear-gradient(140deg, #FFFFFF, #FFE7D3) !important; }
+.mr-logo span { color: #C2410C !important; }
+@media (min-width: 1024px) { .mr-fab { right: 40px !important; bottom: 32px !important; } }

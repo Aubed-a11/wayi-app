@@ -10,6 +10,7 @@ import { DynamicIcon, TASTE_META } from '../components/DynamicIcon';
 import { adminAPI } from '../api';
 import TelemarketingPanel from './TelemarketingPanel';
 import '../admin.css';
+import { Ico } from '../components/Ico3D';
 
 const PERIODS = [
   { id: 'petit_dejeuner', label: 'Petit-déjeuner', icon: 'sunrise' },
@@ -40,13 +41,13 @@ const STATUS = {
   ready: ['Prête', 'info'], on_the_way: ['En route', 'go'], delivered: ['Livrée', 'ok'], cancelled: ['Annulée', 'ko'],
 };
 const NAV = [
-  ['dashboard', "Vue d'ensemble", LayoutDashboard],
-  ['restaurants', 'Restaurants', Store],
-  ['menu', 'Plats', UtensilsCrossed],
-  ['orders', 'Commandes', Receipt],
-  ['drivers', 'Livreurs', Bike],
-  ['telemarketing', 'Télémarketing', PhoneCall],
-  ['mode', 'Mode', Shirt],
+  ['dashboard', "Vue d'ensemble", LayoutDashboard, 'gouts'],
+  ['restaurants', 'Restaurants', Store, 'a-propos'],
+  ['menu', 'Plats', UtensilsCrossed, 'plats-locaux'],
+  ['orders', 'Commandes', Receipt, 'commande'],
+  ['drivers', 'Livreurs', Bike, 'scooter'],
+  ['telemarketing', 'Télémarketing', PhoneCall, 'telephone'],
+  ['mode', 'Mode', Shirt, 'sac'],
 ];
 const TITLES = {
   dashboard: ["Vue d'ensemble", "L'activité de WAYI en un coup d'œil"],
@@ -351,9 +352,9 @@ export default function AdminScreen() {
           <div><b>WAYI</b><small>Back office</small></div>
         </div>
         <nav>
-          {NAV.map(([k, label, Icon]) => (
+          {NAV.map(([k, label, Icon, i3]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-              <Icon size={18} strokeWidth={2} /> <span>{label}</span>
+              <span className="bo-nav-ico"><Ico name={i3} size={24} /></span> <span>{label}</span>
               {k === 'orders' && unassigned > 0 && <em>{unassigned}</em>}
             </button>
           ))}
@@ -389,8 +390,8 @@ export default function AdminScreen() {
             </div>
           </div>
           <div className="bo-mtabs">
-            {NAV.map(([k, label, Icon]) => (
-              <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon size={15} /> {label}</button>
+            {NAV.map(([k, label, Icon, i3]) => (
+              <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Ico name={i3} size={20} /> {label}</button>
             ))}
           </div>
         </header>
@@ -418,15 +419,15 @@ export default function AdminScreen() {
 
               <div className="bo-kpis">
                 {[
-                  { icon: TrendingUp, val: money(st.totalRevenue), label: "Chiffre d'affaires livré", tone: 'dark' },
-                  { icon: Bike, val: `${st.driversOnline}/${st.driversTotal}`, label: 'Livreurs en ligne', tone: 'blue' },
-                  { icon: Store, val: st.restaurantsCount, label: 'Restaurants partenaires', tone: 'orange' },
-                  { icon: UtensilsCrossed, val: st.dishesCount, label: 'Plats enregistrés', tone: 'violet' },
-                  { icon: Clock, val: st.avgDeliveryMinutes != null ? `${st.avgDeliveryMinutes} min` : '-', label: 'Livraison moyenne', tone: 'green' },
-                  { icon: CircleAlert, val: st.unassignedOrders, label: 'Sans livreur', tone: st.unassignedOrders > 0 ? 'red' : 'green' },
+                  { i3: 'especes', icon: TrendingUp, val: money(st.totalRevenue), label: "Chiffre d'affaires livré", tone: 'dark' },
+                  { i3: 'scooter', icon: Bike, val: `${st.driversOnline}/${st.driversTotal}`, label: 'Livreurs en ligne', tone: 'blue' },
+                  { i3: 'a-propos', icon: Store, val: st.restaurantsCount, label: 'Restaurants partenaires', tone: 'orange' },
+                  { i3: 'repas', icon: UtensilsCrossed, val: st.dishesCount, label: 'Plats enregistrés', tone: 'violet' },
+                  { i3: 'horloge', icon: Clock, val: st.avgDeliveryMinutes != null ? `${st.avgDeliveryMinutes} min` : '-', label: 'Livraison moyenne', tone: 'green' },
+                  { i3: 'notification', icon: CircleAlert, val: st.unassignedOrders, label: 'Sans livreur', tone: st.unassignedOrders > 0 ? 'red' : 'green' },
                 ].map(k => (
                   <div key={k.label} className="bo-kpi">
-                    <span className={`bo-kpi-ico ${k.tone}`}><k.icon size={18} /></span>
+                    <span className={`bo-kpi-ico ${k.tone}`}><Ico name={k.i3} size={30} /></span>
                     <div><b>{k.val}</b><small>{k.label}</small></div>
                   </div>
                 ))}

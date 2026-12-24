@@ -6,6 +6,7 @@ import { StatusBar, Spinner } from '../components/UI';
 import { merchantAPI } from '../api';
 import DriverTracking from '../components/DriverTracking';
 import { notifyPhone, askNotificationPermission } from '../lib/native';
+import { Ico } from '../components/Ico3D';
 
 const PERIODS = [
   { id: 'petit_dejeuner', label: 'Petit-déjeuner' },
@@ -373,7 +374,7 @@ export default function MerchantScreen() {
                   <b>{{ todo: 'Pas de commande à accepter', cooking: 'Rien en cuisine', out: 'Aucune commande en route', done: 'Pas encore de commande terminée' }[f]}</b>
                   <p>{f === 'todo' ? 'Les nouvelles commandes apparaissent ici, avec une alerte.' : 'Elles apparaîtront ici au fil de la journée.'}</p>
                 </div>
-              ) : shown.map(order => {
+              ) : <div className="mr-orders">{shown.map(order => {
                 const tone = TONE[order.status] || 'gray';
                 const payToMe = order.paymentProvider === 'manual' && order.paymentPayee === 'restaurant' && ['awaiting_payment', 'claimed'].includes(order.paymentStatus);
                 const waitWayi = (order.paymentProvider === 'manual' && order.paymentPayee !== 'restaurant' && ['awaiting_payment', 'claimed'].includes(order.paymentStatus)) || (order.paymentProvider === 'kkiapay' && order.paymentStatus !== 'paid');
@@ -435,7 +436,7 @@ export default function MerchantScreen() {
                     )}
                   </article>
                 );
-              })}
+              })}</div>}
             </>
           )}
 
@@ -561,9 +562,11 @@ export default function MerchantScreen() {
       </div>
 
       <nav className="mr-nav">
-        {[['orders', 'Commandes', Receipt, todo.length], ['menu', 'Mon menu', UtensilsCrossed], ['stats', 'Chiffres', TrendingUp], ['account', 'Compte', Store]].map(([k, label, Icon, n]) => (
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span><Icon size={21} aria-hidden="true" />{n > 0 && <em>{n}</em>}</span>{label}</button>
+        <div className="mr-nav-brand"><img src="/logo.png" alt="WAYI" /><div><b>WAYI</b><small>Espace restaurant</small></div></div>
+        {[['orders', 'Commandes', 'commande', todo.length], ['menu', 'Mon menu', 'plats-locaux'], ['stats', 'Chiffres', 'especes'], ['account', 'Compte', 'a-propos']].map(([k, label, i3, n]) => (
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span><Ico name={i3} size={26} />{n > 0 && <em>{n}</em>}</span>{label}</button>
         ))}
+        <div className="mr-nav-foot">{m?.restaurantName}</div>
       </nav>
 
       {/* Ajout ou modification d'un plat */}
