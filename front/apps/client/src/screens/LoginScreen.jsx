@@ -305,7 +305,10 @@ export default function LoginScreen() {
           {full && photos.length > 0 && (
             <div className="a7-marquee" aria-hidden="true">
               {[0, 1].map(row => {
-                const list = row ? [...photos].reverse() : photos;
+                // Assez de photos par rangee pour couvrir tout l'ecran pendant le defilement (pas de vide a droite)
+                const base = row ? [...photos].reverse() : photos;
+                let list = [...base];
+                while (list.length < 8) list = [...list, ...base];
                 return (
                   <div key={row} className={`a7-mq-row r${row}`}>
                     <div className="a7-mq-track">
