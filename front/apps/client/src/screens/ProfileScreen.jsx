@@ -1,5 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Star, X } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Star, X, Camera, ChevronRight, Trash2, LogOut } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { preparePhoto } from '../lib/photo';
 import { useApp } from '../context/AppContext';
 import { StatusBar, BottomNav, Spinner, Ico, ico } from '../components/UI';
 import { DishImg, Empty, fcfa, toCartItem } from '../components/Wayi';
@@ -33,6 +35,9 @@ export default function ProfileScreen() {
     try { await aiAPI.forget(type, valeur); loadPrefs(); } catch { /* on garde l'affichage tel quel */ }
   };
   const [loadError, setLoadError] = useState(false);
+  const photoInput = useRef(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoMenu, setPhotoMenu] = useState(false);
 
   // ── Abonnement client ────────────────────────────────────────
   const [subPlans, setSubPlans] = useState(null);
@@ -94,6 +99,26 @@ export default function ProfileScreen() {
   useEffect(() => { load(); }, [load]);
 
   const logout = () => dispatch({ type: 'LOGOUT' });
+
+  // Photo de profil (facultative)
+  const changePhoto = async (file) => {
+    if (!file) return;
+    setPhotoBusy(true); setPhotoMenu(false);
+    try {
+      const photo = await preparePhoto(file);
+      const { data } = await authAPI.uploadPhoto({ data: photo.data, ext: photo.ext });
+      dispatch({ type: 'SET_USER', payload: { ...user, photo: data.url } });
+      toast.success('Photo de profil mise à jour');
+    } catch (err) {
+      toast.error(err.response?.data?.error || err.message || "Impossible d'envoyer la photo.");
+    } finally { setPhotoBusy(false); }
+  };
+  const removePhoto = async () => {
+    setPhotoMenu(false); setPhotoBusy(true);
+    try { await authAPI.deletePhoto(); dispatch({ type: 'SET_USER', payload: { ...user, photo: null } }); }
+    catch { toast.error('Impossible de retirer la photo.'); }
+    finally { setPhotoBusy(false); }
+  };
 
   // Uniquement des entrees qui font vraiment quelque chose
   useEffect(() => {
@@ -279,33 +304,92 @@ export default function ProfileScreen() {
   }
 
   // ── Page principale du profil ──────────────────────────────
+  const initial = (user.name || 'W').trim().charAt(0).toUpperCase();
+  const since = user.createdAt ? new Date(user.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : null;
+  const spentTxt = spent >= 100000 ? `${Math.round(spent / 1000)}k` : spent.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0');
+  const row = (key) => MENU.find(m => m.key === key);
+  const GROUPS = [
+    ['Mon compte', ['subscription', 'prefs']],
+    ['Aide', ['help', 'about']],
+  ];
   return (
     <div className="screen">
       <div className="w-scroll">
-        <div className="w-profile-head">
-          <button className="w-icon-btn w-profile-gear" onClick={() => setShowAddresses(true)} aria-label="Réglages de livraison"><Ico name="parametres" size={26} /></button>
-          <div className="w-avatar">{(user.name || 'W').trim().charAt(0).toUpperCase()}</div>
-          <div className="w-profile-name">{user.name}</div>
-          <div className="w-profile-mail">{user.email || user.phone}</div>
+        <header className="pf-head">
+          <span className="pf-glow g1" aria-hidden="true" /><span className="pf-glow g2" aria-hidden="true" />
+          <div className="pf-top">
+            <span className="pf-title">Mon profil</span>
+            <button className="pf-round" onClick={() => setShowAddresses(true)} aria-label="Réglages de livraison"><Ico name="parametres" size={24} /></button>
+          </div>
+          <div className="pf-id">
+            <button className="pf-avatar" onClick={() => (user.photo ? setPhotoMenu(true) : photoInput.current?.click())} aria-label={user.photo ? 'Changer ma photo' : 'Ajouter une photo'}>
+              {user.photo ? <img src={user.photo} alt="" /> : <span>{initial}</span>}
+              <i>{photoBusy ? <Spinner size={14} color="#fff" /> : <Camera size={15} aria-hidden="true" />}</i>
+            </button>
+            <h1>{user.name}</h1>
+            <p>{user.email || user.phone}</p>
+            <div className="pf-badges">
+              {subActive && <span className="pf-badge gold"><Ico name="abonnement" size={16} /> Abonné livraison</span>}
+              {since && <span className="pf-badge">Membre depuis {since}</span>}
+              {!user.photo && !photoBusy && <button className="pf-badge add" onClick={() => photoInput.current?.click()}><Camera size={13} aria-hidden="true" /> Ajouter une photo</button>}
+            </div>
+          </div>
+          <input ref={photoInput} type="file" accept="image/*" hidden onChange={e => { changePhoto(e.target.files?.[0]); e.target.value = ''; }} />
+        </header>
+
+        <div className="pf-stats">
+          {[['valide', loading ? '...' : delivered.length, delivered.length > 1 ? 'Livrées' : 'Livrée'],
+            ['livraison', loading ? '...' : active.length, 'En cours'],
+            ['especes', loading ? '...' : spentTxt, 'FCFA dépensés']].map(([i, v, l]) => (
+            <div key={l}><Ico name={i} size={30} /><b>{v}</b><small>{l}</small></div>
+          ))}
         </div>
 
-        <div className="w-stats">
-          <div className="w-stat"><b>{loading ? '...' : delivered.length}</b><span>{delivered.length > 1 ? 'Livrées' : 'Livrée'}</span></div>
-          <div className="w-stat"><b>{loading ? '...' : active.length}</b><span>En cours</span></div>
-          <div className="w-stat"><b>{loading ? '...' : (spent >= 100000 ? `${Math.round(spent / 1000)}k` : spent.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0'))}</b><span>FCFA dépensés</span></div>
-        </div>
+        <div className="w-pad">
+          {active.length > 0 && (
+            <button className="pf-live" onClick={() => { dispatch({ type: 'SET_ACTIVE_ORDERS', payload: active }); navigate('track'); }}>
+              <span className="pf-live-dot" aria-hidden="true" />
+              <span><b>{active.length > 1 ? `${active.length} commandes en cours` : 'Ta commande est en cours'}</b><small>Suis ton livreur en direct</small></span>
+              <ChevronRight size={20} aria-hidden="true" />
+            </button>
+          )}
 
-        <div className="w-pad" style={{ marginTop: 18 }}>
-          <div className="w-menu">
-            {MENU.map(({ key, Icon, label, sub }) => (
-              <button key={key} className="w-menu-item" onClick={() => openItem(key)} style={key === 'logout' ? { color: 'var(--danger)' } : undefined}>
-                <span className="ico" style={key === 'logout' ? { color: 'var(--danger)' } : undefined}><Icon size={21} strokeWidth={1.9} aria-hidden="true" /></span>
-                <span>{label}{sub && <small>{sub}</small>}</span>
-              </button>
+          <div className="pf-quick">
+            {[['orders', 'historique', 'Commandes'], ['addresses', 'adresse', 'Adresses'], ['favorites', 'favoris', 'Favoris'], ['help', 'yivi', 'Yivi']].map(([k, i, l]) => (
+              <button key={k} onClick={() => openItem(k)}><span><Ico name={i} size={34} /></span>{l}</button>
             ))}
           </div>
+
+          {GROUPS.map(([title, keys]) => (
+            <section key={title} className="pf-group">
+              <h2>{title}</h2>
+              <div className="pf-list">
+                {keys.map(row).filter(Boolean).map(({ key, Icon, label, sub }) => (
+                  <button key={key} className="pf-row" onClick={() => openItem(key)}>
+                    <span className="pf-row-ico"><Icon size={22} /></span>
+                    <span className="pf-row-txt">{label}{sub && <small>{sub}</small>}</span>
+                    <ChevronRight size={18} className="pf-chev" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
+
+          <button className="pf-logout" onClick={logout}><LogOut size={18} aria-hidden="true" /> Se déconnecter</button>
+          <p className="pf-version">WAYI Bénin · Les bons plats, livrés chez toi</p>
         </div>
       </div>
+
+      {photoMenu && (
+        <div className="pf-sheet-bg" onClick={() => setPhotoMenu(false)}>
+          <div className="pf-sheet" onClick={e => e.stopPropagation()}>
+            <img src={user.photo} alt="" className="pf-sheet-img" />
+            <button className="pf-sheet-btn" onClick={() => photoInput.current?.click()}><Camera size={18} aria-hidden="true" /> Changer de photo</button>
+            <button className="pf-sheet-btn danger" onClick={removePhoto}><Trash2 size={18} aria-hidden="true" /> Retirer la photo</button>
+            <button className="pf-sheet-btn ghost" onClick={() => setPhotoMenu(false)}>Annuler</button>
+          </div>
+        </div>
+      )}
       <AddressSheet open={showAddresses} onClose={() => setShowAddresses(false)} />
       <BottomNav />
     </div>

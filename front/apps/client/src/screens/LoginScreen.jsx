@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Mail, Lock, User, Eye, EyeOff, AlertCircle, CheckCircle2, MailCheck, KeyRound, Store, Bike, Phone, MapPin, Hash, ShieldCheck, UtensilsCrossed, BadgePercent } from 'lucide-react';
+import { Mail, Lock, User, Eye, EyeOff, AlertCircle, CheckCircle2, MailCheck, KeyRound, Store, Bike, Phone, MapPin, Hash, ShieldCheck, UtensilsCrossed, BadgePercent, Camera, X } from 'lucide-react';
+import { preparePhoto } from '../lib/photo';
 import { useApp } from '../context/AppContext';
 import { Spinner } from '../components/UI';
 import { authAPI, signupAPI, menuAPI } from '../api';
@@ -45,6 +46,13 @@ export default function LoginScreen() {
   // Plusieurs espaces pour les memes identifiants : on demande lequel ouvrir
   const [accounts, setAccounts] = useState([]);
   const [code, setCode] = useState(EMPTY_CODE);
+  // Photo de profil facultative a l'inscription (envoyee une fois le compte verifie)
+  const [avatar, setAvatar] = useState(null);
+  const avatarInput = useRef(null);
+  const pickAvatar = async (file) => {
+    if (!file) return;
+    try { setAvatar(await preparePhoto(file)); } catch (e) { setError(e.message); }
+  };
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -137,7 +145,15 @@ export default function LoginScreen() {
       if (role === 'merchant') { const { data } = await signupAPI.merchant.verify(payload); openSpace('merchant', data.token); return; }
       if (role === 'driver') { const { data } = await signupAPI.driver.verify(payload); openSpace('driver', data.token); return; }
       const { data } = await authAPI.registerVerify(payload);
-      enter({ role: 'client', token: data.token, user: data.user });
+      let user = data.user;
+      if (avatar) {
+        try {
+          localStorage.setItem('wayi_token', data.token);
+          const r = await authAPI.uploadPhoto({ data: avatar.data, ext: avatar.ext });
+          user = { ...user, photo: r.data.url };
+        } catch (_) { /* la photo pourra etre ajoutee depuis le profil */ }
+      }
+      enter({ role: 'client', token: data.token, user });
     } catch (err) {
       setError(err.response?.data?.error || 'Code invalide');
     } finally {
@@ -333,6 +349,18 @@ export default function LoginScreen() {
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+            {mode === 'register' && role === 'client' && (
+              <div className="a7-avatar-pick">
+                <button type="button" className="a7-avatar" onClick={() => avatarInput.current?.click()} aria-label="Ajouter une photo de profil">
+                  {avatar ? <img src={avatar.preview} alt="" /> : <Camera size={22} aria-hidden="true" />}
+                </button>
+                <span><b>Ta photo</b><small>Facultatif. Tu pourras la changer depuis ton profil.</small></span>
+                {avatar
+                  ? <button type="button" className="a7-avatar-x" onClick={() => setAvatar(null)} aria-label="Retirer la photo"><X size={16} aria-hidden="true" /></button>
+                  : <button type="button" className="a7-avatar-add" onClick={() => avatarInput.current?.click()}>Ajouter</button>}
+                <input ref={avatarInput} type="file" accept="image/*" hidden onChange={e => { pickAvatar(e.target.files?.[0]); e.target.value = ''; }} />
               </div>
             )}
             {mode === 'register' && role === 'merchant' && field({ label: 'Nom du restaurant', Icon: Store, k: 'restaurantName', placeholder: 'Ex : Chez Maman Piment', autoComplete: 'organization' })}
