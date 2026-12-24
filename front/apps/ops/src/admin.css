@@ -470,3 +470,17 @@
 .bo-driver-compte small { display: block; font-size: 11.5px; color: #8A909C; }
 .bo-driver-compte b { font-size: 14px; }
 .bo-driver-compte b.bad { color: #D64545; }
+
+/* ── Finition chic (24/12/2026) : icones 3D, cartes plus douces ── */
+.bo-side { background: radial-gradient(140% 60% at 0% 0%, #2A1D16 0%, #16120F 55%, #100D0B 100%) !important; }
+.bo-side nav button { padding-top: 8px !important; padding-bottom: 8px !important; }
+.bo-side nav button .bo-nav-ico { flex: 0 0 auto !important; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: rgba(255,255,255,.06); }
+.bo-side nav button.on .bo-nav-ico { background: rgba(255,255,255,.2); }
+.bo-side nav button .ico3d { filter: drop-shadow(0 3px 5px rgba(0,0,0,.35)); }
+.bo-kpi { border-color: #F0EAE4 !important; box-shadow: 0 10px 26px rgba(60,25,5,.06) !important; transition: transform .25s ease, box-shadow .25s ease; }
+.bo-kpi:hover { transform: translateY(-2px); box-shadow: 0 16px 32px rgba(60,25,5,.1) !important; }
+.bo-kpi-ico { width: 46px !important; height: 46px !important; border-radius: 14px !important; }
+.bo-kpi-ico .ico3d { filter: drop-shadow(0 4px 6px rgba(0,0,0,.14)); }
+.bo-mtabs button .ico3d { vertical-align: -5px; }
+.bo-side nav button .bo-nav-ico { background: rgba(255,255,255,.92) !important; }
+.bo-side nav button .ico3d { filter: none !important; }
