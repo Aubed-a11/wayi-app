@@ -265,3 +265,9 @@
 .a7 .a7-role { background: #FFFFFF; border-color: #ECEEF1; }
 
 .a7 .a7-back.a7-back-txt { width: auto; height: 36px; padding: 0 16px; border-radius: 999px; font-family: var(--font-body); font-size: 13.5px; font-weight: 700; color: #A8321F; }
+
+/* Photos de la page connexion / inscription : remplissent toute la vignette, comme sur la page d'arrivee */
+.a7 .a7-mq-row { padding: 6px 0; }
+.a7 .a7-mq-photo { width: 124px; height: 93px; border-radius: 20px; border: 3px solid rgba(255, 255, 255, .88); position: relative; }
+.a7 .a7-mq-photo img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none !important; object-fit: cover; object-position: center; }
+.a7 .a7-marquee { margin-left: -56px; margin-right: -56px; }
