@@ -415,7 +415,7 @@ export default function LoginScreen() {
             )}
             {mode === 'login' && <button type="button" className="a7-link right" onClick={() => go('forgot')}>Mot de passe oublié ?</button>}
             {mode === 'register' && field({ label: 'Confirmer le mot de passe', Icon: Lock, k: 'confirmPassword', password: true, placeholder: 'Retape ton mot de passe', autoComplete: 'new-password', onEnter: handleSubmit })}
-            {mode === 'register' && role === 'client' && field({ label: 'Code promo (facultatif)', Icon: BadgePercent, k: 'promoCode', placeholder: 'Ex : WAYI20', hint: 'Une réduction sur ta première commande.', onEnter: handleSubmit })}
+            {mode === 'register' && role === 'client' && field({ label: 'Code promo (facultatif)', Icon: BadgePercent, k: 'promoCode', placeholder: 'Ex : WAYI20', hint: 'Avec WAYI20 : -20 % sur les plats de ta 1re commande et sur la livraison de tes 3 premières.', onEnter: handleSubmit })}
 
             {mode === 'verify' && (
               <>
