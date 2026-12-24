@@ -34,6 +34,11 @@ export const adminAPI = {
   login: (data) => adminApi.post('/admin/login', data),
   me: () => adminApi.get('/admin/me'),
   dashboard: () => adminApi.get('/admin/dashboard'),
+  ambassadors: {
+    list: () => adminApi.get('/admin/ambassadors'),
+    create: (data) => adminApi.post('/admin/ambassadors', data),
+    setActive: (code, active) => adminApi.put(`/admin/ambassadors/${code}`, { active }),
+  },
   telemarketing: {
     targets: (params) => adminApi.get('/admin/telemarketing/targets', { params }),
     calls: (targetId) => adminApi.get('/admin/telemarketing/calls', { params: { targetId } }),
