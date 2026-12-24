@@ -193,7 +193,8 @@ function isDishOnline(dish, at = Date.now()) {
 }
 
 function getMenu({ period, category, search } = {}) {
-  let result = dishes.filter(d => isDishOnline(d));
+  // Un plat marque available: false (ex. en attente de sa photo) n'est jamais montre aux clients
+  let result = dishes.filter(d => d.available !== false && isDishOnline(d));
   if (period) result = result.filter(d => d.period === period);
   if (category) result = result.filter(d => d.category === category);
   if (search) {
@@ -864,6 +865,14 @@ function seedPartners() {
       }
       partnersSeeded.push(key);
       console.log(`[Store] ${RESTAURANT.name} : plats de la version ${v} ajoutes`);
+    }
+    // Photos arrivees apres coup : un plat cache faute de photo recoit sa photo et devient visible
+    // (seulement s'il n'a pas encore d'image : une photo changee depuis le dashboard n'est pas ecrasee)
+    if (known) {
+      for (const d of DISHES.filter(x => x.image && x.photoReady)) {
+        const cur = dishes.find(x => x.id === d.id);
+        if (cur && !cur.image) { cur.image = d.image; cur.available = true; console.log(`[Store] ${RESTAURANT.name} : photo ajoutee, ${d.name} visible`); }
+      }
     }
     if (RESTAURANT.id === 'resto-guedalia' && known) {
       guedaliaCarteCompleteOnce({ ...RESTAURANT, newDishIds: DISHES.filter(d => d.since === 3).map(d => d.id) });
