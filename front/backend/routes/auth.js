@@ -392,6 +392,45 @@ router.put('/me', auth, (req, res) => {
   res.json({ user: safeUser, message: 'Profil mis à jour' });
 });
 
+// POST /api/auth/me/photo : photo de profil du client (facultative), envoyee en base64.
+// Enregistree dans uploads/avatars ; DELETE /api/auth/me/photo la retire.
+router.post('/me/photo', auth, (req, res) => {
+  const fs = require('fs');
+  const path = require('path');
+  const user = users.find(u => u.id === req.user.id);
+  if (!user) return res.status(404).json({ error: 'Utilisateur non trouvé' });
+  const { data, ext } = req.body || {};
+  const type = String(ext || 'jpg').toLowerCase().replace('jpeg', 'jpg');
+  if (!['jpg', 'png', 'webp'].includes(type)) return res.status(400).json({ error: 'Format non accepté (JPG, PNG ou WebP).' });
+  const buf = Buffer.from(String(data || ''), 'base64');
+  if (buf.length < 500) return res.status(400).json({ error: 'Photo vide ou illisible.' });
+  if (buf.length > 2 * 1024 * 1024) return res.status(413).json({ error: 'Photo trop lourde (2 Mo maximum).' });
+  const sig = buf.subarray(0, 12).toString('hex');
+  const isImage = sig.startsWith('ffd8ff') || sig.startsWith('89504e47') || (sig.startsWith('52494646') && buf.subarray(8, 12).toString() === 'WEBP');
+  if (!isImage) return res.status(400).json({ error: "Ce fichier n'est pas une image." });
+  const dir = path.join(__dirname, '..', 'uploads', 'avatars');
+  fs.mkdirSync(dir, { recursive: true });
+  // L'ancienne photo est supprimee pour ne pas encombrer le serveur
+  if (user.photo && user.photo.includes('/uploads/avatars/')) {
+    try { fs.unlinkSync(path.join(dir, path.basename(user.photo))); } catch (_) {}
+  }
+  const name = `${user.id}-${uuidv4()}.${type}`;
+  fs.writeFileSync(path.join(dir, name), buf);
+  const base = (process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  user.photo = `${base}/uploads/avatars/${name}`;
+  res.status(201).json({ url: user.photo, message: 'Photo enregistrée' });
+});
+
+router.delete('/me/photo', auth, (req, res) => {
+  const user = users.find(u => u.id === req.user.id);
+  if (!user) return res.status(404).json({ error: 'Utilisateur non trouvé' });
+  if (user.photo && user.photo.includes('/uploads/avatars/')) {
+    try { require('fs').unlinkSync(require('path').join(__dirname, '..', 'uploads', 'avatars', require('path').basename(user.photo))); } catch (_) {}
+  }
+  user.photo = null;
+  res.json({ message: 'Photo retirée' });
+});
+
 // POST /api/auth/addresses — ajouter une nouvelle adresse de livraison
 router.post('/addresses', auth, (req, res) => {
   const user = users.find(u => u.id === req.user.id);
