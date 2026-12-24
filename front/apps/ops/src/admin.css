@@ -464,3 +464,9 @@
 .bo-md-log .bad span, .bo-md-log .bad b { color: #C0392B; }
 .bo-md-log small { color: var(--mut); font-size: 12px; }
 @media (max-width: 900px) { .bo-md-log > div { grid-template-columns: 22px 1fr; } .bo-md-log small { grid-column: 2; } }
+
+/* Compte du livreur : numero MoMo et solde (point de fin de journee) */
+.bo-driver-compte { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: #F7F8FA; margin: 8px 0; }
+.bo-driver-compte small { display: block; font-size: 11.5px; color: #8A909C; }
+.bo-driver-compte b { font-size: 14px; }
+.bo-driver-compte b.bad { color: #D64545; }
