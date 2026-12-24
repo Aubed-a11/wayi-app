@@ -21,8 +21,9 @@ const RESTAURANT = {
   // Ancienne position par defaut, remplacee au demarrage si elle n'a pas ete modifiee depuis
   oldPositions: [[6.3654, 2.4183]],
   prepTime: '25-35',
-  // Formule du contrat de partenariat (article 4)
-  plan: 'ahossi',
+  // Formule du contrat de partenariat (article 4).
+  // 24/12/2026 : passe en Ahovi (5 plats), restaurant peu actif ; PLAN B est mis en avant.
+  plan: 'ahovi',
   // Rotation chaque lundi par moment de la journee (voir rotationQuota)
   rotationBalanced: true,
   // Ordre de passage : chaque semaine melange plats en sauce, grillades et douceurs
@@ -32,8 +33,9 @@ const RESTAURANT = {
     'monyo', 'choukouya-poulet', 'lapin-grille'].map(s => `guedalia-${s}`),
   menuVersion: 3,
   // Au moins 3 choix au petit-dejeuner, au dejeuner et au diner chaque semaine (demande du 23/12/2026)
-  weeklyDishes: 14,
-  rotationQuota: { petit_dejeuner: 4, dejeuner: 4, diner: 4, gouter: 2 },
+  // Formule Ahovi (24/12/2026) : 5 plats en ligne par semaine
+  weeklyDishes: 5,
+  rotationQuota: { petit_dejeuner: 1, dejeuner: 2, diner: 2 },
 };
 
 // Compte de connexion de l'espace restaurant (mot de passe transmis au proprietaire,
