@@ -533,8 +533,22 @@ function deleteDish(id) {
 // ─── Persistance PostgreSQL (sauvegarde/restauration de l'état complet) ──
 // Voir services/database/supabase.js pour le détail de l'approche et ses limites.
 
+// Codes promo des ambassadrices WAYI (créés depuis le back office, sauvegardés avec les données)
+const ambassadorCodes = [];
+function seedAmbassadorsOnce() {
+  if (!ambassadorCodes.some(a => a.code === 'FRANO26')) {
+    ambassadorCodes.push({
+      code: 'FRANO26', name: 'Frano', phone: '', email: '', type: 'ambassadrice',
+      percent: 15, deliveryPercent: 15, deliveryOrders: 3, maxDiscount: null,
+      active: true, expiresAt: null, createdAt: '2026-12-24T20:10:00.000Z',
+      label: '-15 % sur les plats de ta première commande et -15 % sur la livraison de tes 3 premières commandes',
+    });
+  }
+}
+seedAmbassadorsOnce();
+
 function snapshotState() {
-  return { mode: require('./mode').mode, users, drivers, merchants, admins, restaurants, dishes, reviews, orders, receipts, callLogs, demoSeeded, partnersSeeded, cleanupsDone };
+  return { mode: require('./mode').mode, users, drivers, merchants, admins, restaurants, dishes, reviews, orders, receipts, callLogs, ambassadorCodes, demoSeeded, partnersSeeded, cleanupsDone };
 }
 
 // Remplace le CONTENU des tableaux existants (sans changer leur référence,
@@ -557,6 +571,8 @@ function restoreState(saved) {
   replaceContents(orders, saved.orders);
   replaceContents(receipts, saved.receipts);
   replaceContents(callLogs, saved.callLogs); // absent des anciennes sauvegardes : sans effet dans ce cas
+  replaceContents(ambassadorCodes, saved.ambassadorCodes);
+  seedAmbassadorsOnce();
   require('./mode').restoreMode(saved.mode); // absent des anciennes sauvegardes : sans effet
   if (saved.demoSeeded) demoSeeded = true;
   replaceContents(partnersSeeded, saved.partnersSeeded || []);
@@ -999,7 +1015,7 @@ function seedDemoMenuIfEmpty() {
   return DEMO_DISHES.length;
 }
 
-module.exports = { fixedLocationFor, applyFixedLocation, snapshotState, restoreState, outOfZone, outOfZoneMessage,
+module.exports = { ambassadorCodes, fixedLocationFor, applyFixedLocation, snapshotState, restoreState, outOfZone, outOfZoneMessage,
   PLATFORM_CONFIG, PERIODS, CATEGORIES, TASTES, DISH_LABELS, currentPeriod, beninHour, seedDemoMenuIfEmpty, seedPartners, travelMinutes, driversWithin,
   restaurants, dishes, users, drivers, merchants, admins, reviews, orders, receipts, callLogs,
   enrichDish, getMenu, getDishById, isDishOnline, rotationFor, weekIndex, weekBounds, getRestaurantById, getDishesByRestaurant,
