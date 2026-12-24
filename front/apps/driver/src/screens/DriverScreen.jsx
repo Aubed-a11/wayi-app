@@ -7,6 +7,10 @@ import { driversAPI } from '../api';
 import { getSocket, disconnectSocket } from '../socket';
 import { watchPosition } from '../lib/gps';
 import { notifyPhone, askNotificationPermission } from '../lib/native';
+import { MomoCard, ComptePanel } from '../components/DriverMoney';
+
+// Gain du livreur sur une course : frais de livraison moins 5 % pour WAYI
+const gain = (fee) => { const f = Math.round(fee || 0); return f - Math.round(f * 0.05); };
 
 const CAPTURE_LABELS = { apartment: 'Appartement', house: 'Maison', office: 'Bureau', compound: 'Concession', shop: 'Boutique', easy: 'Facile', moderate: 'Moyen', difficult: 'Difficile' };
 const CAPTURE_FIELDS = [
@@ -337,6 +341,7 @@ export default function DriverScreen() {
 
           {tab === 'dashboard' && (
             <>
+              {dashboard && !dashboard.driver?.momo && <MomoCard required onSaved={() => loadDashboard()} />}
               {active ? (
                 <section className="dv-card dv-active">
                   <div className="dv-progress">{[0, 1, 2].map(i => <i key={i} className={i <= step ? 'on' : ''} />)}</div>
@@ -372,6 +377,12 @@ export default function DriverScreen() {
                 <div><span className="ico green"><Wallet size={18} aria-hidden="true" /></span><p><b>{money(st.monthlyEarnings)}</b><small>Ce mois</small></p></div>
                 <div><span className="ico violet"><Trophy size={18} aria-hidden="true" /></span><p><b>{st.totalDeliveries ?? 0}</b><small>Courses au total</small></p></div>
               </div>
+              {dashboard?.compte && (
+                <button className="dv-card dv-compte-mini" onClick={() => setTab('account')}>
+                  <span className="ico violet"><Coins size={18} aria-hidden="true" /></span>
+                  <p><b>{dashboard.compte.balance > 0 ? `WAYI te doit ${money(dashboard.compte.balance)}` : dashboard.compte.balance < 0 ? `Tu dois ${money(-dashboard.compte.balance)} à WAYI` : 'Compte WAYI à jour'}</b><small>Voir l'historique de mon compte</small></p>
+                </button>
+              )}
 
               <h3 className="dv-h3">Dernières livraisons {(dashboard?.recentDeliveries || []).length > 0 && <em>{dashboard.recentDeliveries.length}</em>}</h3>
               {(dashboard?.recentDeliveries || []).length === 0 ? (
@@ -382,7 +393,7 @@ export default function DriverScreen() {
                     <div key={r.id} className="dv-row">
                       <span className="ico green"><Check size={17} aria-hidden="true" /></span>
                       <p><b>{r.restaurantName}</b><small>{r.deliveredAt ? new Date(r.deliveredAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : r.id}</small></p>
-                      <strong>+{money(Math.round((r.deliveryFee || 0) * 0.8))}</strong>
+                      <strong>+{money(gain(r.deliveryFee))}</strong>
                     </div>
                   ))}
                 </div>
@@ -416,6 +427,8 @@ export default function DriverScreen() {
 
           {tab === 'account' && (
             <>
+              <ComptePanel refreshKey={st.totalDeliveries} />
+              <MomoCard momo={dashboard?.driver?.momo} onSaved={() => loadDashboard()} />
               <section className="dv-card dv-capture">
                 <div className="dv-card-head"><span className="ico blue"><Lock size={18} aria-hidden="true" /></span><div><b>Changer mon mot de passe</b><small>6 caractères minimum</small></div></div>
                 <input placeholder="Mot de passe actuel" type="password" autoComplete="current-password" value={pwForm.currentPassword} onChange={e => setPwForm(f => ({ ...f, currentPassword: e.target.value }))} />
