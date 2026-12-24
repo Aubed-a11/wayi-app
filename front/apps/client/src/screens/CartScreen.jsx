@@ -274,8 +274,9 @@ export default function CartScreen() {
         <span>{outOfZone ? 'Hors zone' : exact ? (estimatedDeliveryFee ? fcfa(estimatedDeliveryFee) : 'Offerte') : `env. ${fcfa(estimatedDeliveryFee)}`}</span>
       </div>
       {discount > 0 && (
-        <div className="w-sum-row" style={{ color: '#1E9E5A', fontWeight: 700 }}>
-          <span>Réduction {quote.promoCode} ({quote.promoLabel || 'première commande'})</span><span>- {fcfa(discount)}</span>
+        <div className="w-sum-row" style={{ color: '#1E9E5A', fontWeight: 700, alignItems: 'flex-start', gap: 12 }}>
+          <span style={{ minWidth: 0 }}>Réduction {quote.promoCode}<small style={{ display: 'block', fontWeight: 500, fontSize: 12, lineHeight: 1.35, color: '#4E9B73' }}>{quote.promoLabel || 'première commande'}</small></span>
+          <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>- {fcfa(discount)}</span>
         </div>
       )}
       <div className="w-sum-total"><span>{exact && !outOfZone ? 'Total' : 'Total estimé'}</span><span>{fcfa(total)}</span></div>
