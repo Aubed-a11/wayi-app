@@ -64,7 +64,7 @@ export function gpsMessage(err) {
 }
 
 // Position unique, robuste : GPS précis d'abord, puis position réseau (plus rapide à l'intérieur).
-export function getPositionOnce() {
+export function getPositionOnce(quick = false) {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject({ code: 0 });
     navigator.geolocation.getCurrentPosition(
@@ -74,10 +74,10 @@ export function getPositionOnce() {
         navigator.geolocation.getCurrentPosition(
           (p) => resolve(p.coords),
           (err2) => reject(err2 || err),
-          { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 },
+          { enableHighAccuracy: false, timeout: quick ? 6000 : 20000, maximumAge: 300000 },
         );
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+      { enableHighAccuracy: true, timeout: quick ? 6000 : 15000, maximumAge: 60000 },
     );
   });
 }
