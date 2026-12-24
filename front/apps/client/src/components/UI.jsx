@@ -47,7 +47,9 @@ export function Ico({ name, size = 24, className = '', style }) {
 export const ico = (name, scale = 1.35) => function Ico3D({ size = 24 }) { return <Ico name={name} size={Math.round(size * scale)} />; };
 
 /* ─── Icônes de la barre de navigation ──────────────────────── */
-function NavIcon({ name }) {
+function NavIcon({ name, photo }) {
+  // Onglet Profil : la photo du client quand il en a mis une
+  if (name === 'profile' && photo) return <img src={photo} alt="" aria-hidden="true" className="nav-photo" draggable="false" />;
   const map = { home: 'accueil', explore: 'recherche', ai: 'yivi', cart: 'panier', profile: 'profil' };
   return <Ico name={map[name] || 'profil'} size={28} className="nav-ico3d" />;
 }
@@ -73,7 +75,7 @@ export function BottomNav() {
         >
           <span className="nav-ico">
             <span style={{ display: 'flex' }}>
-              <NavIcon name={tab.key} />
+              <NavIcon name={tab.key} photo={state.user?.photo} />
             </span>
             {tab.key === 'cart' && cartCount > 0 && (
               <span className="nav-badge" key={'badge-' + cartCount}>{cartCount > 9 ? '9+' : cartCount}</span>
