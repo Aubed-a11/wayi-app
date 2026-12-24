@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { Search, MapPin, ChevronDown, Bell, CalendarDays, Check, RefreshCw, UtensilsCrossed, ChefHat } from 'lucide-react';
+import { Search, MapPin, ChevronDown, Bell, Check, RefreshCw, UtensilsCrossed, ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { StatusBar, BottomNav } from '../components/UI';
+import { StatusBar, BottomNav, Ico } from '../components/UI';
 import { PERIODS, WeekMenu, toCartItem, Empty } from '../components/Wayi';
 import AddressSheet from '../components/AddressSheet';
 import { UniverseSwitch } from '../mode/shared';
@@ -93,26 +93,32 @@ export default function HomeScreen() {
             <span style={{ color: '#A69C95', fontSize: 14 }}>Rechercher un plat...</span>
           </button>
 
-          {/* Banniere menu du jour */}
-          <div className="w-banner" style={{ marginTop: 18 }}>
-            <div className="w-banner-txt">
-              <span className="w-banner-tag"><CalendarDays size={14} aria-hidden="true" /> Menu du jour</span>
-              <h3>Les menus du jour, préparés par nos restaurants partenaires</h3>
-              <button className="w-banner-cta" onClick={() => gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-                Voir les menus
-              </button>
-            </div>
-            {bannerImg && <div className="w-banner-img" style={{ backgroundImage: `url("${bannerImg}")` }} />}
+          {/* Banniere menu du jour : photo pleine largeur */}
+          <button className="wx-hero" onClick={() => gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            style={bannerImg ? { backgroundImage: `url("${bannerImg}")` } : undefined}>
+            <span className="wx-hero-shade" />
+            <span className="wx-hero-txt">
+              <b>La carte du jour est servie</b>
+              <small>Des plats préparés à la commande par nos cuisines partenaires, livrés chauds chez toi.</small>
+              <span className="wx-hero-cta">Voir les menus <ArrowRight size={15} aria-hidden="true" /></span>
+            </span>
+          </button>
+
+          {/* Promesses WAYI */}
+          <div className="wx-trust">
+            {[['scooter', 'Livré en', '25 à 35 min'], ['mobile', 'Paiement', 'MoMo ou espèces'], ['bouclier', 'Cuisines', 'vérifiées']].map(([i, a, b]) => (
+              <div key={i}><Ico name={i} size={34} /><span><small>{a}</small><b>{b}</b></span></div>
+            ))}
           </div>
 
           {/* Bandeau Yivi */}
-          <button className="yv-banner" onClick={() => navigate('ai')}>
+          <button className="yv-banner wx-yivi" onClick={() => navigate('ai')}>
             <span className="yv-banner-txt">
               <b>Pas d'idée pour ce repas ?</b>
               <small>Dis à Yivi ce qui te fait envie, il te trouve le bon plat.</small>
               <span className="yv-banner-btn">Demander à Yivi</span>
             </span>
-            <span className="yv-banner-ico"><ChefHat size={34} strokeWidth={1.9} aria-hidden="true" /></span>
+            <span className="wx-yivi-ico"><Ico name="yivi" size={58} /></span>
           </button>
 
           {/* Restaurants favoris de la semaine */}
