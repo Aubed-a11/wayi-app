@@ -115,6 +115,7 @@ export const merchantAPI = {
   registerVerify: (email, code) => merchantApi.post('/merchants/register/verify', { email, code }),
   changePassword: (currentPassword, newPassword) => merchantApi.put('/merchants/me/password', { currentPassword, newPassword }),
   dashboard: () => merchantApi.get('/merchants/dashboard'),
+  setOpen: (open) => merchantApi.put('/merchants/open', { open }),
   orders: (params) => merchantApi.get('/merchants/orders', { params }),
   payout: () => merchantApi.get('/merchants/payout'),
   savePayout: (data) => merchantApi.put('/merchants/payout', data),
