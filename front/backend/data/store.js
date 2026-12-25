@@ -12,11 +12,13 @@ const DEMO_PASSWORD_HASH = bcrypt.hashSync('wayi2026', 10);
 
 const PLATFORM_CONFIG = {
   commissionRate: 0.15,
-  // Livraison au kilometre : distance restaurant -> client x prix du km.
-  // Moins d'un km compte pour un km. Montant arrondi aux 5 FCFA superieurs.
+  // Livraison au kilometre de ROUTE (vol d'oiseau x roadFactor) x prix du km.
+  // Reference terrain : Midedji (Vedoko) -> CEG Houeyiho = 2,8 km de route = 1 000 FCFA,
+  // soit environ 360 FCFA le km. Jamais moins de 1 000 FCFA. Arrondi aux 50 FCFA superieurs.
   deliveryBasePrice: 0,
-  deliveryPerKm: 75,
-  deliveryMinKm: 1,
+  deliveryPerKm: 360,
+  deliveryMinKm: 0,
+  deliveryMinFee: 1000,
   // Au-dela, l'adresse est hors zone : on refuse au lieu de facturer des frais absurdes
   maxDeliveryKm: 20,
   driverShare: 0.80,
@@ -106,11 +108,13 @@ const partnersSeeded = [];
 // Nettoyages ponctuels deja appliques (chacun ne s'execute qu'une fois)
 const cleanupsDone = [];
 
+// Statut choisi par le restaurant dans son espace (Ouvert / Fermé). Sans choix : ouvert.
+function isRestaurantOpen(r) { return !!r && r.isOpen !== false; }
 function enrichDish(dish) {
   const r = restaurants.find(x => x.id === dish.restaurantId);
   return {
     ...dish,
-    restaurant: r ? { id: r.id, name: r.name, icon: r.icon, logo: r.logo, logoOverlay: r.logoOverlay || null, tagline: r.tagline, rating: r.rating, verified: r.verified, demo: !!r.demo, prepTime: r.prepTime } : null,
+    restaurant: r ? { id: r.id, name: r.name, icon: r.icon, logo: r.logo, logoOverlay: r.logoOverlay || null, tagline: r.tagline, rating: r.rating, verified: r.verified, demo: !!r.demo, prepTime: r.prepTime, isOpen: isRestaurantOpen(r) } : null,
   };
 }
 
@@ -396,9 +400,10 @@ function haversine(lat1, lng1, lat2, lng2) {
 }
 function calcDistance(lat1, lng1, lat2, lng2) { return haversine(lat1, lng1, lat2, lng2); }
 function calcDeliveryFee(distKm) {
-  const km = Math.max(Number(distKm) || 0, PLATFORM_CONFIG.deliveryMinKm || 0);
-  const raw = (PLATFORM_CONFIG.deliveryBasePrice || 0) + km * PLATFORM_CONFIG.deliveryPerKm;
-  return Math.ceil(raw / 5) * 5;
+  const straight = Math.max(Number(distKm) || 0, PLATFORM_CONFIG.deliveryMinKm || 0);
+  const roadKm = straight * PLATFORM_CONFIG.roadFactor;
+  const raw = (PLATFORM_CONFIG.deliveryBasePrice || 0) + roadKm * PLATFORM_CONFIG.deliveryPerKm;
+  return Math.max(PLATFORM_CONFIG.deliveryMinFee || 0, Math.ceil(raw / 50) * 50);
 }
 // Distance la plus grande entre le point de livraison et les restaurants de la commande
 function outOfZone(distKm) { return Number.isFinite(distKm) && distKm > PLATFORM_CONFIG.maxDeliveryKm; }
@@ -1015,7 +1020,7 @@ function seedDemoMenuIfEmpty() {
   return DEMO_DISHES.length;
 }
 
-module.exports = { ambassadorCodes, fixedLocationFor, applyFixedLocation, snapshotState, restoreState, outOfZone, outOfZoneMessage,
+module.exports = { isRestaurantOpen, ambassadorCodes, fixedLocationFor, applyFixedLocation, snapshotState, restoreState, outOfZone, outOfZoneMessage,
   PLATFORM_CONFIG, PERIODS, CATEGORIES, TASTES, DISH_LABELS, currentPeriod, beninHour, seedDemoMenuIfEmpty, seedPartners, travelMinutes, driversWithin,
   restaurants, dishes, users, drivers, merchants, admins, reviews, orders, receipts, callLogs,
   enrichDish, getMenu, getDishById, isDishOnline, rotationFor, weekIndex, weekBounds, getRestaurantById, getDishesByRestaurant,
