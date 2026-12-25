@@ -319,6 +319,30 @@ router.post('/clients', auth, adminAuth, async (req, res) => {
   });
 });
 
+// GET /api/admin/clients?q= — recherche de comptes clients (nom, e-mail, téléphone)
+router.get('/clients', auth, adminAuth, (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const digits = q.replace(/\D/g, '');
+  const list = users.filter(u => !q
+    || String(u.name || '').toLowerCase().includes(q)
+    || String(u.email || '').toLowerCase().includes(q)
+    || (digits.length >= 6 && String(u.phone || '').replace(/\D/g, '').includes(digits)));
+  res.json({ clients: list.slice(0, 50).map(u => ({
+    id: u.id, name: u.name, email: u.email, phone: u.phone, createdAt: u.createdAt,
+    createdBy: u.createdBy || 'inscription', ordersCount: orders.filter(o => o.userId === u.id).length,
+  })) });
+});
+
+// DELETE /api/admin/clients/:id — supprime un compte client sans commande
+router.delete('/clients/:id', auth, adminAuth, async (req, res) => {
+  const idx = users.findIndex(u => u.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Client introuvable' });
+  if (orders.some(o => o.userId === users[idx].id)) return res.status(409).json({ error: 'Ce client a déjà des commandes : suppression refusée.' });
+  const [removed] = users.splice(idx, 1);
+  try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') await persistToDatabase(); } catch (_) {}
+  res.json({ message: 'Compte client supprimé', id: removed.id, email: removed.email });
+});
+
 // GET /api/admin/drivers — supervision des livreurs
 router.get('/drivers', auth, adminAuth, (req, res) => {
   const safe = drivers.map(({ password, fcmTokens, ...d }) => d);
