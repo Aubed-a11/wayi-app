@@ -115,6 +115,16 @@ export function AppProvider({ children }) {
   const modeState = state.verticals?.verticals?.find(v => v.id === 'mode')?.state || 'hidden';
   const universe = modeState === 'live' ? state.universe : 'food';
 
+  // Panier : on refuse un plat dont le restaurant est fermé, avant même de l'ajouter.
+  // Renvoie false quand l'ajout est refusé.
+  const guardedDispatch = useCallback((action) => {
+    if (action?.type === 'CART_ADD' && action.payload?.item?.restaurantOpen === false) {
+      toast.error("Ce plat vient d'un restaurant qui n'est pas encore ouvert. Patiente un peu, il sera bientôt disponible.", { id: 'closed-' + action.payload.item.id, duration: 4000 });
+      return false;
+    }
+    dispatch(action);
+    return true;
+  }, []);
   const navigate = useCallback((screen) => dispatch({ type: 'NAVIGATE', payload: screen }), []);
   const goBack = useCallback(() => dispatch({ type: 'GO_BACK' }), []);
 
@@ -194,7 +204,7 @@ export function AppProvider({ children }) {
   }, [state.user, dispatch]);
 
   return (
-    <AppContext.Provider value={{ state, dispatch, modeState, universe, navigate, goBack, cartCount, cartTotal, cartByRestaurant, toggleFavorite }}>
+    <AppContext.Provider value={{ state, dispatch: guardedDispatch, modeState, universe, navigate, goBack, cartCount, cartTotal, cartByRestaurant, toggleFavorite }}>
       {children}
     </AppContext.Provider>
   );
