@@ -167,7 +167,7 @@ router.get('/dashboard', auth, merchantAuth, (req, res) => {
   const tierInfo = PLATFORM_CONFIG.subscriptionPlans[m.subscription.plan] || {};
 
   res.json({
-    merchant: { name: m.name, restaurantName: restaurant?.name, restaurantIcon: restaurant?.icon, restaurantLogo: restaurant?.logo, subscription: m.subscription, subscriptionInfo: tierInfo },
+    merchant: { name: m.name, isOpen: restaurant ? restaurant.isOpen !== false : true, restaurantName: restaurant?.name, restaurantIcon: restaurant?.icon, restaurantLogo: restaurant?.logo, subscription: m.subscription, subscriptionInfo: tierInfo },
     stats: {
       todayOrders: todayOrders.length,
       todayRevenue: todayOrders.reduce((s, o) => s + (o.subtotal || 0), 0),
@@ -185,6 +185,16 @@ router.get('/dashboard', auth, merchantAuth, (req, res) => {
       ? `Ton abonnement ${tierInfo.label} te donne la priorité ${tierInfo.priority}/3 sur le menu du jour.`
       : "Tu es sur l'offre gratuite. Un abonnement te fait apparaître en priorité dans le menu du jour.",
   });
+});
+
+// PUT /api/merchants/open : le restaurant se met Ouvert ou Fermé.
+// Fermé : les clients ne peuvent plus mettre ses plats au panier.
+router.put('/open', auth, merchantAuth, (req, res) => {
+  if (!req.restaurant) return res.status(404).json({ error: 'Restaurant introuvable' });
+  if (typeof req.body?.open !== 'boolean') return res.status(400).json({ error: 'Statut invalide' });
+  req.restaurant.isOpen = req.body.open;
+  req.restaurant.openChangedAt = new Date().toISOString();
+  res.json({ isOpen: req.restaurant.isOpen, message: req.body.open ? 'Ton restaurant est ouvert : les clients peuvent commander.' : 'Ton restaurant est fermé : tes plats ne peuvent plus être commandés.' });
 });
 
 // GET/PUT /api/merchants/payout — numéros Mobile Money sur lesquels le restaurant encaisse

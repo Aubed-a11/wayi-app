@@ -7,7 +7,7 @@
 const express = require('express');
 const {
   orders, getOrdersByUser, addOrder, getDishById, isDishOnline, getRestaurantById, getUserById,
-  calcDistance, calcDeliveryFee, outOfZone, outOfZoneMessage, setOrderStatus, getReceiptByOrderId, addRating, drivers, reviews,
+  isRestaurantOpen, calcDistance, calcDeliveryFee, outOfZone, outOfZoneMessage, setOrderStatus, getReceiptByOrderId, addRating, drivers, reviews,
 } = require('../data/store');
 const { auth } = require('../middleware/auth');
 const { sanitizeMapsLink, mapsLinkFromCoords } = require('../utils/mapsLink');
@@ -57,6 +57,9 @@ router.post('/', auth, (req, res) => {
     }
     if (!isDishOnline(dish)) {
       return res.status(409).json({ error: `« ${dish.name} » n'est pas à la carte cette semaine. Retire-le du panier et choisis un plat du menu de la semaine.` });
+    }
+    if (!isRestaurantOpen(getRestaurantById(dish.restaurantId))) {
+      return res.status(409).json({ error: `« ${dish.name} » vient d'un restaurant qui n'est pas encore ouvert. Patiente un peu ou retire-le du panier.`, restaurantClosed: true });
     }
     if (!groups[dish.restaurantId]) groups[dish.restaurantId] = [];
     groups[dish.restaurantId].push({ dish, qty: it.qty || 1 });
