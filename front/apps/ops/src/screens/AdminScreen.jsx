@@ -136,6 +136,10 @@ export default function AdminScreen() {
   const [creatingDriver, setCreatingDriver] = useState(false);
   const [driverFormError, setDriverFormError] = useState('');
   const [driverCreateNotice, setDriverCreateNotice] = useState(null);
+  const [clientForm, setClientForm] = useState({ name: '', email: '', phone: '' });
+  const [creatingClient, setCreatingClient] = useState(false);
+  const [clientFormError, setClientFormError] = useState('');
+  const [clientCreateNotice, setClientCreateNotice] = useState(null);
 
   const [restaurantForm, setRestaurantForm] = useState(emptyRestaurant);
   const [editingRestaurantId, setEditingRestaurantId] = useState(null);
@@ -276,6 +280,17 @@ export default function AdminScreen() {
       setDriverPerformance(data);
     } catch (err) { setAssignError(err.response?.data?.error || 'Action impossible pour ce livreur.'); }
     finally { setSuspendingId(null); }
+  };
+  const submitClient = async () => {
+    setClientFormError('');
+    if (!clientForm.name.trim() || !clientForm.email.trim() || !clientForm.phone.trim()) { setClientFormError('Nom, e-mail et téléphone requis'); return; }
+    setCreatingClient(true);
+    try {
+      const { data } = await adminAPI.createClient(clientForm);
+      setClientCreateNotice({ email: clientForm.email, emailSimulated: !!data.emailSimulated, devPassword: data.devPassword });
+      setClientForm({ name: '', email: '', phone: '' });
+    } catch (err) { setClientFormError(err.response?.data?.error || 'Impossible de créer ce client.'); }
+    finally { setCreatingClient(false); }
   };
   const submitDriver = async () => {
     setDriverFormError('');
@@ -734,6 +749,7 @@ export default function AdminScreen() {
               <div className="bo-toolbar">
                 <span className="bo-count">{driverPerformance?.drivers?.length || 0} livreur{(driverPerformance?.drivers?.length || 0) > 1 ? 's' : ''}{driverPerformance?.globalAvgDeliveryMinutes != null ? ` · moyenne ${driverPerformance.globalAvgDeliveryMinutes} min par livraison` : ''}</span>
                 <button className="bo-btn" onClick={() => { setDriverCreateNotice(null); setModal('driver'); }}><Plus size={15} /> Nouveau livreur</button>
+                <button className="bo-btn ghost" onClick={() => { setClientCreateNotice(null); setClientFormError(''); setModal('client'); }}><Plus size={15} /> Nouveau client</button>
               </div>
               {assignError && <div className="bo-notice ko">{assignError}</div>}
               {driverPerformance && (
@@ -869,6 +885,20 @@ export default function AdminScreen() {
             </div>
             {error && <div className="bo-notice ko">{error}</div>}
             <button className="bo-btn full" onClick={submitDish} disabled={saving}>{saving ? <Spinner size={16} color="#fff" /> : editingDishId ? 'Enregistrer' : 'Ajouter le plat'}</button>
+          </div>
+        </Modal>
+      )}
+
+      {modal === 'client' && (
+        <Modal title="Nouveau client" onClose={closeModal}>
+          <p className="bo-hint">Le client reçoit ses identifiants par e-mail et peut commander tout de suite.</p>
+          <div className="bo-form">
+            <label>Nom complet<input value={clientForm.name} onChange={e => setClientForm(f => ({ ...f, name: e.target.value }))} /></label>
+            <label>E-mail<input type="email" value={clientForm.email} onChange={e => setClientForm(f => ({ ...f, email: e.target.value }))} /></label>
+            <label>Téléphone<input type="tel" value={clientForm.phone} onChange={e => setClientForm(f => ({ ...f, phone: e.target.value }))} /></label>
+            {clientFormError && <div className="bo-notice ko">{clientFormError}</div>}
+            <Notice notice={clientCreateNotice} />
+            <button className="bo-btn full" onClick={submitClient} disabled={creatingClient}>{creatingClient ? <Spinner size={16} color="#fff" /> : 'Créer le compte client'}</button>
           </div>
         </Modal>
       )}
