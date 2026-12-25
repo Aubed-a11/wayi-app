@@ -8,7 +8,7 @@
 // (ecran Panier), qui cree la commande et lance le paiement comme avant.
 // ============================================================
 const {
-  getDishById, getRestaurantById, enrichDish, getOrdersByUser,
+  getDishById, getRestaurantById, enrichDish, getOrdersByUser, isRestaurantOpen,
   calcDistance, calcDeliveryFee, PERIODS, CATEGORIES, TASTES, outOfZone, outOfZoneMessage,
 } = require('../../data/store');
 const { PAYMENT_METHODS, methodAvailable, paymentMode } = require('../payment');
@@ -285,6 +285,9 @@ function runTool(name, input = {}, session) {
         if (!dish) { errors.push(`Plat introuvable : ${op.plat_id}`); continue; }
         const line = session.cart.find(c => c.dishId === dish.id);
         const q = Number.isInteger(op.quantite) ? op.quantite : 1;
+        if (op.action === 'ajouter' && !isRestaurantOpen(getRestaurantById(dish.restaurantId))) {
+          errors.push(`« ${dish.name} » vient d'un restaurant qui n'est pas encore ouvert : propose au client de patienter ou de choisir un autre plat.`); continue;
+        }
         if (op.action === 'ajouter') {
           if (line) line.qty = Math.min(20, line.qty + Math.max(1, q)); else session.cart.push({ dishId: dish.id, qty: Math.max(1, Math.min(20, q)) });
         } else if (op.action === 'retirer') {
