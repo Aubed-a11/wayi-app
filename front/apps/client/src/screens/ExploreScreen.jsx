@@ -35,7 +35,7 @@ export default function ExploreScreen() {
 
   const openDish = (dish) => { dispatch({ type: 'SET_ACTIVE_DISH', payload: dish }); navigate('dish'); };
   const addToCart = (dish) => {
-    dispatch({ type: 'CART_ADD', payload: { item: toCartItem(dish) } });
+    if (dispatch({ type: 'CART_ADD', payload: { item: toCartItem(dish) } }) === false) return;
     toast(`${dish.name} ajouté au panier`, { id: 'add-' + dish.id, duration: 1400, icon: <Check size={16} strokeWidth={3} /> });
   };
 

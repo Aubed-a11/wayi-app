@@ -30,7 +30,7 @@ export default function RestaurantScreen() {
 
   const qtyOf = (id) => state.cart.find(c => c.id === id)?.qty || 0;
   const add = (d) => {
-    dispatch({ type: 'CART_ADD', payload: { item: toCartItem(d) } });
+    if (dispatch({ type: 'CART_ADD', payload: { item: toCartItem(d) } }) === false) return;
     toast(`${d.name} ajouté`, { id: 'add-' + d.id, duration: 1200, icon: <Check size={16} strokeWidth={3} /> });
   };
   const remove = (d) => dispatch({ type: 'CART_REMOVE', payload: d.id });
@@ -81,7 +81,7 @@ export default function RestaurantScreen() {
           {info.tagline && <p>{info.tagline}</p>}
           <div className="rs-meta">
             <span><Clock size={15} /> {info.prepTime || '25-35'} min</span>
-            <span><Bike size={15} /> 75 F / km</span>
+            <span><Bike size={15} /> dès 1 000 F</span>
             <span><UtensilsCrossed size={15} /> {dishes ? dishes.length : '...'} plats</span>
             {info.rating ? <span><Star size={15} /> {Number(info.rating).toFixed(1)}</span> : null}
           </div>

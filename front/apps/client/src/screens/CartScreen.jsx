@@ -17,8 +17,8 @@ const PAYMENT_METHODS = [
   { id: 'cash', label: 'Espèces à la livraison', sub: 'Tu paies le livreur', ico: 'especes' },
 ];
 
-const DELIVERY_FEE_ESTIMATE = 300; // par restaurant, estimation avant confirmation serveur (75 FCFA par km)
-const MAX_FEE_PER_RESTAURANT = 3500; // au-dela, le point de livraison est forcement hors zone
+const DELIVERY_FEE_ESTIMATE = 1000; // par restaurant, estimation avant confirmation serveur (minimum 1 000 FCFA)
+const MAX_FEE_PER_RESTAURANT = 11000; // au-dela, le point de livraison est forcement hors zone
 
 export default function CartScreen() {
   const { state, dispatch, navigate, cartTotal, cartByRestaurant } = useApp();

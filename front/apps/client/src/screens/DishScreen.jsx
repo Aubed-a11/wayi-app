@@ -20,7 +20,9 @@ export default function DishScreen() {
   const r = dish.restaurant;
 
   const addToCart = () => {
-    for (let i = 0; i < qty; i++) dispatch({ type: 'CART_ADD', payload: { item: toCartItem(dish) } });
+    for (let i = 0; i < qty; i++) {
+      if (dispatch({ type: 'CART_ADD', payload: { item: toCartItem(dish) } }) === false) return;
+    }
     navigate('cart');
   };
 
@@ -84,7 +86,7 @@ export default function DishScreen() {
 
       <div className="w-dish-bottom">
         <button className="w-btn" onClick={addToCart}>
-          <ShoppingCart size={19} aria-hidden="true" /> Ajouter au panier · {fcfa(dish.price * qty)}
+          <ShoppingCart size={19} aria-hidden="true" /> {r?.isOpen === false ? 'Restaurant fermé pour le moment' : `Ajouter au panier · ${fcfa(dish.price * qty)}`}
         </button>
       </div>
     </div>
