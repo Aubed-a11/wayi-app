@@ -61,6 +61,7 @@ export const adminAPI = {
   assignDriver: (orderId, driverId) => adminApi.put(`/admin/orders/${orderId}/assign-driver`, { driverId }),
   drivers: () => adminApi.get('/admin/drivers'),
   createDriver: (data) => adminApi.post('/admin/drivers', data),
+  createClient: (data) => adminApi.post('/admin/clients', data),
   driverPerformance: () => adminApi.get('/admin/drivers/performance'),
   suspendDriver: (id) => adminApi.put(`/admin/drivers/${id}/suspend`),
   settleDriver: (id, note) => adminApi.post(`/admin/drivers/${id}/solder`, { note }),
