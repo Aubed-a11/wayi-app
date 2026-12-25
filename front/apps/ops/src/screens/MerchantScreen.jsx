@@ -293,6 +293,19 @@ export default function MerchantScreen() {
 
   const logout = () => { dispatch({ type: 'MERCHANT_LOGOUT' }); navigate('merchant_login'); };
 
+  const [openBusy, setOpenBusy] = useState(false);
+  const toggleOpen = async () => {
+    if (!dashboard || openBusy) return;
+    const next = dashboard.merchant?.isOpen === false;
+    setOpenBusy(true); setActionError('');
+    try {
+      const { data } = await merchantAPI.setOpen(next);
+      setDashboard(d => ({ ...d, merchant: { ...d.merchant, isOpen: data.isOpen } }));
+    } catch (e) {
+      setActionError(e?.response?.data?.error || "Impossible de changer le statut. Réessaie.");
+    } finally { setOpenBusy(false); }
+  };
+
   if (loading || !dashboard) {
     return <div className="screen" style={{ alignItems: 'center', justifyContent: 'center' }}><Spinner size={32} /></div>;
   }
@@ -347,6 +360,15 @@ export default function MerchantScreen() {
               </div>
               <button className="mr-round" onClick={() => { setLoading(false); loadAll(); }} aria-label="Actualiser"><RefreshCw size={19} aria-hidden="true" /></button>
             </div>
+            <button className={`mr-open ${m?.isOpen === false ? 'off' : 'on'}`} onClick={toggleOpen} disabled={openBusy} aria-pressed={m?.isOpen !== false}>
+              <span className="mr-open-dot" aria-hidden="true" />
+              <span className="mr-open-txt">
+                <b>{m?.isOpen === false ? 'Fermé' : 'Ouvert'}</b>
+                <small>{m?.isOpen === false ? 'Les clients ne peuvent pas commander tes plats' : 'Les clients peuvent commander tes plats'}</small>
+              </span>
+              <span className="mr-open-switch" aria-hidden="true"><i /></span>
+              {openBusy && <Spinner size={14} color="#fff" />}
+            </button>
             {hero.stats.length > 0 && (
               <div className="mr-hero-stats" style={{ gridTemplateColumns: `repeat(${hero.stats.length}, 1fr)` }}>
                 {hero.stats.map(([label, val, Icon, hl]) => (
