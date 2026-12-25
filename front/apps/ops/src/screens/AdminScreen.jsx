@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   LayoutDashboard, Store, UtensilsCrossed, Receipt, Bike, PhoneCall, LogOut, Plus, Pencil, Trash2,
-  RefreshCw, Clock, TrendingUp, Wallet, ChefHat, MapPin, X, Search, Star, CircleAlert, Sparkles, Users, Shirt,
+  RefreshCw, Clock, TrendingUp, Wallet, ChefHat, MapPin, X, Search, Star, CircleAlert, Sparkles, Users, UserPlus, Shirt,
 } from 'lucide-react';
 import ModeAdmin from './ModeAdmin';
 import { useApp } from '../context/AppContext';
@@ -426,6 +426,7 @@ export default function AdminScreen() {
                   <div className="bo-hero-actions">
                     <button className="bo-btn white" onClick={() => setTab('orders')}><Receipt size={15} /> Voir les commandes</button>
                     <button className="bo-btn glass" onClick={() => setTab('menu')}><UtensilsCrossed size={15} /> Plats de la semaine</button>
+                    <button className="bo-btn glass" onClick={() => { setClientCreateNotice(null); setClientFormError(''); setModal('client'); }}><UserPlus size={15} /> Nouveau client</button>
                   </div>
                 </div>
                 <div className="bo-hero-stats">
