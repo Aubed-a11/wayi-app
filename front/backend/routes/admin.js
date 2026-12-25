@@ -285,6 +285,40 @@ router.post('/drivers', auth, adminAuth, async (req, res) => {
   });
 });
 
+// POST /api/admin/clients — l'équipe crée un compte client pour quelqu'un.
+// Mot de passe temporaire généré ici et envoyé par e-mail au client.
+router.post('/clients', auth, adminAuth, async (req, res) => {
+  const name = String(req.body?.name || '').trim();
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const phone = String(req.body?.phone || '').replace(/\s+/g, ' ').trim();
+  if (!name || !email || !phone) return res.status(400).json({ error: 'Nom, e-mail et téléphone requis' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'E-mail invalide' });
+  if (users.some(u => String(u.email || '').toLowerCase() === email)) return res.status(409).json({ error: 'Un compte client existe déjà avec cet e-mail' });
+  const tempPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-2).toUpperCase();
+  const user = {
+    id: uuidv4(), name, phone, email,
+    password: await bcrypt.hash(tempPassword, 10), avatar: name[0].toUpperCase(),
+    city: 'Abomey-Calavi', addresses: [], favoriteDishes: [],
+    location: { lat: 6.3725, lng: 2.3838, zone: 'Abomey-Calavi' },
+    emailVerified: true, loyaltyPoints: 0, ordersCount: 0, savedTotal: 0,
+    wayiPlus: { count: 0, target: 10, active: false },
+    createdBy: 'admin', createdAt: new Date().toISOString(),
+  };
+  users.push(user);
+  const emailResult = await sendEmail({
+    to: email,
+    subject: 'Bienvenue chez WAYI, ton compte client',
+    html: mails.welcomeAccount({ name, role: 'client', email, password: tempPassword, url: 'https://www.wayibenin.com', extra: 'Connecte-toi, choisis tes plats et on te les livre. Pour choisir ton propre mot de passe, utilise « Mot de passe oublié » sur la page de connexion.' }),
+  }).catch(() => null);
+  const emailFailed = !emailResult?.success;
+  res.status(201).json({
+    client: { id: user.id, name, email, phone },
+    message: 'Client créé',
+    emailSimulated: !!emailResult?.simulated || emailFailed,
+    devPassword: emailFailed || (emailResult?.simulated && process.env.NODE_ENV !== 'production') ? tempPassword : undefined,
+  });
+});
+
 // GET /api/admin/drivers — supervision des livreurs
 router.get('/drivers', auth, adminAuth, (req, res) => {
   const safe = drivers.map(({ password, fcmTokens, ...d }) => d);
