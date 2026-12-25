@@ -22,7 +22,10 @@ export const toCartItem = (dish) => ({
   id: dish.id, name: dish.name, icon: dish.icon, image: dish.image || null, price: dish.price,
   restaurantId: dish.restaurantId, restaurantName: dish.restaurant?.name, restaurantIcon: dish.restaurant?.icon, restaurantLogoOverlay: dish.restaurant?.logoOverlay || null,
   restaurantLogo: dish.restaurant?.logo || null,
+  restaurantOpen: dish.restaurant?.isOpen !== false,
 });
+
+export const CLOSED_MSG = "Ce plat vient d'un restaurant qui n'est pas encore ouvert. Patiente un peu, il sera bientôt disponible.";
 
 export function DishImg({ src, className = '', style, iconSize = 28 }) {
   return (
