@@ -115,22 +115,59 @@ const orderCancelled = (d) => layout({
 });
 
 // Message libre deja ecrit en HTML : on l'habille avec la mise en page
-// Menu de la semaine : plats groupes par moment de la journee, bouton de commande
-const weeklyMenu = ({ name, sections, url = SITE }) => layout({
-  preheader: 'Le menu WAYI de la semaine : petit-déjeuner, déjeuner et dîner.',
-  body: hello(name) + title('Le menu WAYI de la semaine') + p('Voici ce qui t\'attend cette semaine sur WAYI. Choisis ton plat, on te le livre chaud.')
-    + sections.map(sec => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 6px;">
-      <tr><td style="${FONT}padding:0 0 8px;font-size:17px;font-weight:800;color:${INK};">${esc(sec.label)} <span style="font-size:12.5px;font-weight:600;color:${MUTED};">${esc(sec.hours || '')}</span></td></tr>
-      ${sec.dishes.map(d => `<tr><td style="padding:6px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${SOFT};border-radius:14px;">
-        <tr>
-          ${d.image ? `<td width="76" style="padding:8px 0 8px 8px;"><img src="${esc(d.image)}" width="68" height="68" alt="" style="display:block;width:68px;height:68px;object-fit:cover;border-radius:10px;border:0;"></td>` : ''}
-          <td style="${FONT}padding:10px 12px;"><div style="font-size:14.5px;font-weight:700;color:${INK};">${esc(String(d.name).trim())}</div>${d.desc ? `<div style="font-size:12.5px;color:${MUTED};margin-top:2px;">${esc(String(d.desc).slice(0, 90))}</div>` : ''}</td>
-          <td align="right" style="${FONT}padding:10px 14px 10px 0;font-size:14.5px;font-weight:800;color:${BRAND_DARK};white-space:nowrap;">${Number(d.price || 0).toLocaleString('fr-FR')} F</td>
-        </tr></table></td></tr>`).join('')}
-    </table>`).join('')
-    + `<div style="height:14px"></div>` + button('Passe ta commande', url)
-    + small('Livraison à Cotonou, Abomey-Calavi et environs.'),
-});
+// Menu de la semaine : affiche visuelle (bandeau, grille de photos, prix en pastille, bouton)
+const PERIOD_COLORS = { petit_dejeuner: ['#FFB020', '#FFF6E0'], dejeuner: [BRAND, '#FFEFE3'], gouter: ['#E0567A', '#FDECF1'], diner: ['#3D3A8C', '#ECEBFA'] };
+const weeklyMenu = ({ name, sections, url = SITE, total }) => {
+  const first = esc(String(name || '').split(' ')[0] || '');
+  const hero = sections.flatMap(s => s.dishes).find(d => d.image);
+  const card = (d, c) => `<td width="50%" valign="top" style="padding:6px;">
+      <a href="${url}" style="text-decoration:none;display:block;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #F0E6DC;">
+        <tr><td style="padding:0;line-height:0;">${d.image ? `<img src="${esc(d.image)}" width="236" alt="${esc(String(d.name).trim())}" style="display:block;width:100%;height:150px;object-fit:cover;border:0;">` : `<div style="height:150px;background:${c[1]};"></div>`}</td></tr>
+        <tr><td style="${FONT}padding:10px 12px 4px;font-size:14px;font-weight:800;line-height:1.3;color:${INK};">${esc(String(d.name).trim())}</td></tr>
+        <tr><td style="padding:4px 12px 12px;"><span style="${FONT}display:inline-block;padding:5px 10px;border-radius:999px;background:${c[0]};color:#ffffff;font-size:13px;font-weight:800;">${Number(d.price || 0).toLocaleString('fr-FR')} F</span></td></tr>
+      </table></a></td>`;
+  const grid = (dishes, c) => {
+    const rows = [];
+    for (let i = 0; i < dishes.length; i += 2) rows.push(`<tr>${card(dishes[i], c)}${dishes[i + 1] ? card(dishes[i + 1], c) : '<td width="50%" style="padding:6px;"></td>'}</tr>`);
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.join('')}</table>`;
+  };
+  const section = (sec) => {
+    const c = PERIOD_COLORS[sec.id] || [BRAND, SOFT];
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;background:${c[1]};border-radius:20px;">
+      <tr><td style="padding:16px 12px 10px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td style="${FONT}padding:0 6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c[0]};"></span>
+            <span style="font-size:19px;font-weight:900;color:${INK};letter-spacing:-0.2px;">&nbsp;${esc(sec.label)}</span></td>
+          <td align="right" style="${FONT}padding:0 6px;font-size:12.5px;font-weight:700;color:${c[0]};white-space:nowrap;">${esc(sec.hours || '')} · ${sec.dishes.length} plat${sec.dishes.length > 1 ? 's' : ''}</td>
+        </tr></table>
+        <div style="height:6px;"></div>
+        ${grid(sec.dishes, c)}
+      </td></tr></table>`;
+  };
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:22px;overflow:hidden;background:${INK};">
+      ${hero ? `<tr><td style="padding:0;line-height:0;"><img src="${esc(hero.image)}" width="500" alt="" style="display:block;width:100%;height:210px;object-fit:cover;border:0;opacity:0.92;"></td></tr>` : ''}
+      <tr><td style="padding:22px 24px 24px;background:${INK};background-image:linear-gradient(135deg,${INK},#3A1D12);">
+        <div style="${FONT}font-size:13px;font-weight:700;color:#FFB27A;">Bonjour ${first},</div>
+        <div style="${FONT}margin-top:6px;font-size:30px;line-height:1.1;font-weight:900;color:#ffffff;letter-spacing:-0.5px;">Ta semaine<br><span style="color:${BRAND};">gourmande</span> est servie.</div>
+        <div style="${FONT}margin-top:10px;font-size:14.5px;line-height:1.5;color:#E5E7EB;">${total} plats à découvrir, du petit-déjeuner au dîner, livrés chauds chez toi.</div>
+        <div style="height:14px;"></div>${button('Je commande maintenant', url)}
+      </td></tr>
+    </table>
+    ${sections.map(section).join('')}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:28px 0 0;border-radius:20px;background:${BRAND};background-image:linear-gradient(120deg,#FF8A2B,${BRAND},${BRAND_DARK});">
+      <tr><td align="center" style="padding:26px 22px;">
+        <div style="${FONT}font-size:22px;font-weight:900;color:#ffffff;line-height:1.2;">Une petite faim ?</div>
+        <div style="${FONT}margin-top:6px;font-size:14px;color:#FFF1E6;">Choisis ton plat, on s'occupe du reste.</div>
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px auto 0;"><tr><td style="border-radius:14px;background:#ffffff;">
+          <a href="${url}" style="${FONT}display:inline-block;padding:14px 30px;font-size:15.5px;font-weight:900;color:${BRAND_DARK};text-decoration:none;border-radius:14px;">Passe ta commande</a>
+        </td></tr></table>
+      </td></tr>
+    </table>
+    ${small('Livraison à Cotonou, Abomey-Calavi et environs. Paiement Mobile Money ou espèces à la livraison.')}`;
+  return layout({ preheader: `Bonjour ${first}, ${total} plats t'attendent cette semaine sur WAYI.`, body });
+};
 
 const wrap = (html, subject = '') => (/data-wayi-mail/.test(html || '') ? html
   : layout({ preheader: subject, body: (subject ? title(esc(subject)) : '') + `<div style="${FONT}font-size:15px;line-height:1.6;color:#374151;">${html || ''}</div>` }));
