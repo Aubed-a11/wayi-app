@@ -315,6 +315,22 @@ router.post('/drivers', auth, adminAuth, async (req, res) => {
   });
 });
 
+// POST /api/admin/drivers/:id/resend-access : nouveau mot de passe temporaire renvoye par e-mail au livreur
+router.post('/drivers/:id/resend-access', auth, adminAuth, async (req, res) => {
+  const d = drivers.find(x => x.id === req.params.id);
+  if (!d) return res.status(404).json({ error: 'Livreur introuvable' });
+  if (!d.email) return res.status(409).json({ error: "Ce livreur n'a pas d'e-mail." });
+  const tempPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-2).toUpperCase();
+  d.password = await bcrypt.hash(tempPassword, 10);
+  try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') await persistToDatabase(); } catch (_) {}
+  const r = await sendEmail({
+    to: d.email,
+    subject: 'WAYI : tes identifiants livreur',
+    html: mails.welcomeAccount({ name: d.name, role: 'livreur', email: d.email, password: tempPassword, url: 'https://driver.wayibenin.com', extra: 'Ton compte livreur est déjà activé. Connecte-toi, passe « En ligne » et les courses arrivent directement dans ton espace livreur.' }),
+  });
+  res.json({ ok: !!r?.success, email: d.email, simulated: !!r?.simulated });
+});
+
 // POST /api/admin/clients — l'équipe crée un compte client pour quelqu'un.
 // Mot de passe temporaire généré ici et envoyé par e-mail au client.
 router.post('/clients', auth, adminAuth, async (req, res) => {
