@@ -58,8 +58,17 @@ function removeToken(account, token) {
   account.fcmTokens = account.fcmTokens.filter(x => x !== token);
 }
 
+// Lien a ouvrir quand on touche la notification du navigateur
+function urlFor(account, data) {
+  if (drivers.includes(account)) return 'https://driver.wayibenin.com/';
+  if (merchants.includes(account)) return 'https://admin.wayibenin.com/';
+  if (admins.includes(account)) return 'https://admin.wayibenin.com/';
+  return 'https://www.wayibenin.com/';
+}
+
 async function pushTo(account, { title, body, data = {} }) {
   addToInbox(account, { title, body, data });
+  try { require('./webpush').sendToAccount(account, { title, body, url: urlFor(account, data), tag: data.orderId ? `${data.type}-${data.orderId}` : data.type, data }).catch(() => {}); } catch { /* jamais bloquant */ }
   const tokens = account?.fcmTokens || [];
   if (!tokens.length) return 0;
   const strData = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')]));
