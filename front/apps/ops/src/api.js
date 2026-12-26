@@ -58,6 +58,7 @@ export const adminAPI = {
   },
   orders: (params) => adminApi.get('/admin/orders', { params }),
   confirmPayment: (orderId, action) => adminApi.put(`/admin/orders/${orderId}/payment`, { action }),
+  checkFedapay: (orderId) => adminApi.post(`/admin/orders/${orderId}/payment/check`),
   assignDriver: (orderId, driverId) => adminApi.put(`/admin/orders/${orderId}/assign-driver`, { driverId }),
   drivers: () => adminApi.get('/admin/drivers'),
   createDriver: (data) => adminApi.post('/admin/drivers', data),
