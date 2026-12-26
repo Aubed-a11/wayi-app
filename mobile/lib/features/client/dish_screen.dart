@@ -103,9 +103,9 @@ class _DishScreenState extends State<DishScreen> {
           const SizedBox(width: 14),
           Expanded(
             child: PrimaryButton(
-              label: 'Ajouter · ${fcfa(d.price * _qty)}',
+              label: d.restaurantOpen ? 'Ajouter · ${fcfa(d.price * _qty)}' : 'Restaurant fermé pour le moment',
               onPressed: () {
-                context.read<Cart>().add(d, _qty);
+                if (!addToCart(context, d, _qty)) return;
                 toast(context, '${d.name} ajouté au panier');
                 Navigator.of(context).pop();
               },

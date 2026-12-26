@@ -132,7 +132,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                       const SizedBox(height: 14),
                       Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
                         _MetaChip(Ic.clock, '$prep min'),
-                        const _MetaChip(Ic.bike, '75 F / km'),
+                        const _MetaChip(Ic.bike, 'dès 1 000 F'),
                         _MetaChip(Ic.utensils, '${dishes.length} plats'),
                       ]),
                     ]),
@@ -254,7 +254,7 @@ class _AddButton extends StatelessWidget {
     final q = cart.qtyOf(dish.id);
     if (q == 0) {
       return GestureDetector(
-        onTap: () => context.read<Cart>().add(dish),
+        onTap: () => addToCart(context, dish),
         child: Container(
           width: 40, height: 40,
           decoration: BoxDecoration(
@@ -276,7 +276,7 @@ class _AddButton extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         btn(Ic.minus, () => context.read<Cart>().setQty(dish.id, q - 1)),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text('$q', style: font(size: 14, weight: FontWeight.w800))),
-        btn(Ic.plus, () => context.read<Cart>().add(dish)),
+        btn(Ic.plus, () => addToCart(context, dish)),
       ]),
     );
   }

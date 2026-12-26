@@ -296,7 +296,7 @@ class AddButton extends StatelessWidget {
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: () {
-          context.read<Cart>().add(dish);
+          if (!addToCart(context, dish)) return;
           toast(context, '${dish.name} ajouté au panier');
         },
         child: SizedBox(

@@ -122,7 +122,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _placeOrder() async {
     final cart = context.read<Cart>();
     if (_pos == null) { setState(() => _error = 'Indique où te livrer : ta position actuelle ou un point sur la carte.'); return; }
-    if (_quote?['outOfZone'] == true || asNum(_quote?['deliveryFee']) > 3500 * (((_quote?['restaurants'] as List?)?.length ?? 1).clamp(1, 10))) { setState(() => _error = (_quote?['outOfZoneMessage'] ?? 'Point hors zone de livraison.').toString()); return; }
+    if (_quote?['outOfZone'] == true || asNum(_quote?['deliveryFee']) > 11000 * (((_quote?['restaurants'] as List?)?.length ?? 1).clamp(1, 10))) { setState(() => _error = (_quote?['outOfZoneMessage'] ?? 'Point hors zone de livraison.').toString()); return; }
     if ((_method == 'mtn_momo' || _method == 'moov') && _phone.text.replaceAll(RegExp(r'\D'), '').length < 8) {
       setState(() => _error = 'Entre le numéro Mobile Money qui va payer.');
       return;
@@ -196,7 +196,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final fee = _quote?['deliveryFee'];
     final nResto = ((_quote?['restaurants'] as List?)?.length ?? 1).clamp(1, 10);
     // Garde-fou : des frais au-dela de 3 500 FCFA par restaurant veulent dire un point hors zone
-    final outOfZone = _quote?['outOfZone'] == true || (_quote != null && asNum(_quote!['deliveryFee']) > 3500 * nResto);
+    final outOfZone = _quote?['outOfZone'] == true || (_quote != null && asNum(_quote!['deliveryFee']) > 11000 * nResto);
     final total = _quote != null && !outOfZone ? asNum(_quote!['total']) : cart.subtotal;
     return Scaffold(
       appBar: AppBar(leadingWidth: 96, leading: Padding(padding: const EdgeInsets.only(left: 10), child: RetourBtn(onTap: () => Navigator.of(context).pop())), title: Text('Livraison et paiement', style: h3())),
