@@ -134,16 +134,13 @@ export default function CartScreen() {
 
   const placeOrder = async () => {
     if (!cart.length || loading) return;
-    if (!defaultAddress) {
-      fail('Ajoute ton adresse de livraison pour commander.');
-      setShowAddressPicker(true);
+    // L'adresse OU la position suffit : on ne demande jamais les deux.
+    const addressText = (defaultAddress?.address || '').trim();
+    if (!orderPos && !addressText) {
+      fail("Indique où te livrer : ton adresse, ou ta position sur la carte.");
       return;
     }
-    if (!orderPos) {
-      fail("Indique où te livrer : utilise ta position actuelle ou touche la carte.");
-      return;
-    }
-    if (outOfZone) { fail(outOfZone); return; }
+    if (orderPos && outOfZone) { fail(outOfZone); return; }
     const method = onlineOff ? 'cash' : payMethod;
     if (method !== payMethod) setPayMethod(method);
     if (!validatePaymentDetails(method)) return;
@@ -152,16 +149,18 @@ export default function CartScreen() {
     try {
       const payload = {
         items: cart.map(c => ({ dishId: c.id, qty: c.qty })),
-        address: defaultAddress.address || 'Adresse par défaut',
+        address: addressText || orderLandmark.trim() || 'Position partagée sur la carte',
         landmark: orderLandmark.trim(),
-        mapsLink: `https://www.google.com/maps?q=${orderPos.lat.toFixed(6)},${orderPos.lng.toFixed(6)}`,
         paymentMethod: method,
-        lat: orderPos.lat,
-        lng: orderPos.lng,
+        ...(orderPos ? {
+          mapsLink: `https://www.google.com/maps?q=${orderPos.lat.toFixed(6)},${orderPos.lng.toFixed(6)}`,
+          lat: orderPos.lat,
+          lng: orderPos.lng,
+        } : {}),
       };
 
       // Le client a demande a garder ce point pour son adresse
-      if (savePoint && posSource !== 'saved') {
+      if (savePoint && orderPos && defaultAddress && posSource !== 'saved') {
         try {
           const { data } = await authAPI.setAddressPosition(defaultAddress.id, orderPos.lat, orderPos.lng);
           dispatch({ type: 'SET_USER', payload: data.user });
@@ -380,17 +379,18 @@ export default function CartScreen() {
             <Plus size={16} aria-hidden="true" /> Changer ou ajouter une adresse
           </button>
 
-          {defaultAddress && (
+          {(
             <>
-              <div className="ct-sec" style={{ marginTop: 24 }}><Ico name="ma-position" size={30} /> Où te livrer cette fois ?</div>
+              <div className="ct-sec" style={{ marginTop: 24 }}><Ico name="ma-position" size={30} /> {defaultAddress ? 'Ou ta position (au choix)' : 'Ou ta position, sans adresse'}</div>
               <div style={{ fontSize: 12.5, color: 'var(--gray)', marginBottom: 10, lineHeight: 1.45 }}>
-                {posSource === 'saved' ? `Point enregistré pour ${defaultAddress.label || 'ton adresse'}. Tu es ailleurs aujourd'hui ? Utilise ta position ou déplace l'épingle.`
+                {posSource === 'saved' ? `Point enregistré pour ${defaultAddress?.label || 'ton adresse'}. Tu es ailleurs aujourd'hui ? Utilise ta position ou déplace l'épingle.`
                   : posSource === 'gps' ? "Ta position actuelle est utilisée pour cette commande. Ajuste l'épingle si besoin."
                   : posSource === 'map' ? 'Point choisi sur la carte pour cette commande.'
-                  : "Touche la carte à l'endroit exact où le livreur doit venir, ou utilise ta position actuelle."}
+                  : defaultAddress?.address ? "Ton adresse suffit pour commander. Si tu veux, touche la carte ou utilise ta position pour guider le livreur."
+                  : "Pas besoin d'adresse : touche la carte à l'endroit où le livreur doit venir, ou utilise ta position actuelle."}
               </div>
               <Suspense fallback={<div style={{ height: 210, borderRadius: 18, background: '#EEE8E2' }} />}>
-                <PickLocationMap key={defaultAddress.id} value={orderPos} onChange={pickOnMap} height={210} />
+                <PickLocationMap key={defaultAddress?.id || 'sans-adresse'} value={orderPos} onChange={pickOnMap} height={210} />
               </Suspense>
               <button className="w-btn ghost" style={{ marginTop: 10, padding: '12px 16px', fontSize: 14 }} onClick={locateMe} disabled={locating}>
                 {locating ? <Spinner size={16} /> : <Ico name="ma-position" size={22} />} Utiliser ma position actuelle
@@ -399,7 +399,7 @@ export default function CartScreen() {
               {outOfZone && <div className="w-error" style={{ marginTop: 8 }}>{outOfZone}</div>}
               <label className="w-field-label" style={{ marginTop: 14 }}>Repère pour le livreur (facultatif)</label>
               <input value={orderLandmark} onChange={e => setOrderLandmark(e.target.value)} placeholder="Ex : portail bleu, en face de la pharmacie" maxLength={200} />
-              {orderPos && posSource !== 'saved' && (
+              {orderPos && defaultAddress && posSource !== 'saved' && (
                 <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, fontSize: 13, color: 'var(--ink)', cursor: 'pointer' }}>
                   <input type="checkbox" checked={savePoint} onChange={e => setSavePoint(e.target.checked)} style={{ width: 18, height: 18, accentColor: 'var(--brand)' }} />
                   Garder ce point pour « {defaultAddress.label || 'mon adresse'} »
