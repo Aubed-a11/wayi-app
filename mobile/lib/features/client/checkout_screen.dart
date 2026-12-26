@@ -23,6 +23,7 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final _landmark = TextEditingController();
+  final _addr = TextEditingController();
   final _phone = TextEditingController();
   final _map = MapController();
   LatLng? _pos;
@@ -50,17 +51,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     def ??= addresses.isNotEmpty && addresses.first is Map ? addresses.first as Map : null;
     if (def != null) {
       _address = (def['address'] ?? '').toString();
+      _addr.text = _address;
       final lat = asDouble(def['lat']);
       final lng = asDouble(def['lng']);
       if (lat != null && lng != null) _pos = LatLng(lat, lng);
     }
     _loadMethods();
-    if (_pos != null) _loadQuote();
+    _loadQuote();
   }
 
   @override
   void dispose() {
     _landmark.dispose();
+    _addr.dispose();
     _phone.dispose();
     super.dispose();
   }
@@ -81,10 +84,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _loadQuote() async {
-    if (_pos == null) return;
     setState(() => _quoting = true);
     try {
-      final q = await Api.instance.post('/orders/quote', {'items': context.read<Cart>().toOrderItems(), 'lat': _pos!.latitude, 'lng': _pos!.longitude});
+      final q = await Api.instance.post('/orders/quote', {'items': context.read<Cart>().toOrderItems(), if (_pos != null) 'lat': _pos!.latitude, if (_pos != null) 'lng': _pos!.longitude});
       if (mounted) setState(() => _quote = q);
     } catch (_) {
       if (mounted) setState(() => _quote = null);
@@ -121,8 +123,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _placeOrder() async {
     final cart = context.read<Cart>();
-    if (_pos == null) { setState(() => _error = 'Indique où te livrer : ta position actuelle ou un point sur la carte.'); return; }
-    if (_quote?['outOfZone'] == true || asNum(_quote?['deliveryFee']) > 11000 * (((_quote?['restaurants'] as List?)?.length ?? 1).clamp(1, 10))) { setState(() => _error = (_quote?['outOfZoneMessage'] ?? 'Point hors zone de livraison.').toString()); return; }
+    // L'adresse OU la position suffit : on ne demande jamais les deux.
+    if (_pos == null && _addr.text.trim().isEmpty) { setState(() => _error = 'Indique où te livrer : ton adresse, ou ta position sur la carte.'); return; }
+    if (_pos != null && _quote?['outOfZone'] == true || asNum(_quote?['deliveryFee']) > 11000 * (((_quote?['restaurants'] as List?)?.length ?? 1).clamp(1, 10))) { setState(() => _error = (_quote?['outOfZoneMessage'] ?? 'Point hors zone de livraison.').toString()); return; }
     if ((_method == 'mtn_momo' || _method == 'moov') && _phone.text.replaceAll(RegExp(r'\D'), '').length < 8) {
       setState(() => _error = 'Entre le numéro Mobile Money qui va payer.');
       return;
@@ -131,12 +134,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       final created = await Api.instance.post('/orders', {
         'items': cart.toOrderItems(),
-        'address': _address.isNotEmpty ? _address : 'Point choisi sur la carte',
+        'address': _addr.text.trim().isNotEmpty ? _addr.text.trim() : (_landmark.text.trim().isNotEmpty ? _landmark.text.trim() : 'Point choisi sur la carte'),
         'landmark': _landmark.text.trim(),
-        'mapsLink': 'https://www.google.com/maps?q=${_pos!.latitude.toStringAsFixed(6)},${_pos!.longitude.toStringAsFixed(6)}',
         'paymentMethod': _method,
-        'lat': _pos!.latitude,
-        'lng': _pos!.longitude,
+        if (_pos != null) 'mapsLink': 'https://www.google.com/maps?q=${_pos!.latitude.toStringAsFixed(6)},${_pos!.longitude.toStringAsFixed(6)}',
+        if (_pos != null) 'lat': _pos!.latitude,
+        if (_pos != null) 'lng': _pos!.longitude,
       });
       final orders = (created['orders'] as List? ?? []).map((e) => (e as Map).cast<String, dynamic>()).toList();
       String message = 'Commande envoyée au restaurant. Tu paies en espèces à la livraison.';
@@ -203,8 +206,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 170), children: [
         Text('Où te livrer ?', style: h2()),
         const SizedBox(height: 6),
-        Text('Choisis le point exact pour cette commande : il peut changer à chaque fois.', style: small()),
+        Text('Ton adresse OU ta position : l\'une des deux suffit.', style: small()),
         const SizedBox(height: 14),
+        Field(label: 'Adresse de livraison', icon: Ic.pin, controller: _addr, hint: 'Quartier, rue, maison...'),
+        const SizedBox(height: 10),
+        Text('Ou ta position (facultatif si l\'adresse est remplie)', style: small()),
+        const SizedBox(height: 10),
         ClipRRect(
           borderRadius: BorderRadius.circular(R.md),
           child: SizedBox(
@@ -267,7 +274,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         Text('Récapitulatif', style: h2()),
         const SizedBox(height: 12),
         _row('Sous-total', fcfa(cart.subtotal)),
-        _row('Livraison', _pos == null ? 'Choisis un point' : _quoting ? 'Calcul...' : outOfZone ? 'Hors zone' : (_quote?['freeDelivery'] == true ? 'Offerte' : fcfa(fee))),
+        _row('Livraison', (_pos == null && _addr.text.trim().isEmpty) ? 'Adresse ou position' : _quoting ? 'Calcul...' : outOfZone ? 'Hors zone' : (_quote?['freeDelivery'] == true ? 'Offerte' : fcfa(fee))),
         if (!outOfZone && asNum(_quote?['discount']) > 0)
           Padding(
             padding: const EdgeInsets.only(top: 6),
