@@ -1,5 +1,7 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../core/ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 
@@ -71,4 +73,19 @@ class Cart extends ChangeNotifier {
     notifyListeners();
     _save();
   }
+}
+
+
+/// Message montré quand le restaurant du plat n'est pas encore ouvert.
+const closedRestaurantMessage = "Ce plat vient d'un restaurant qui n'est pas encore ouvert. Patiente un peu, il sera bientôt disponible.";
+
+/// Ajoute un plat au panier, sauf si son restaurant est fermé (statut choisi par le restaurant).
+/// Renvoie false et prévient le client quand l'ajout est refusé.
+bool addToCart(BuildContext context, Dish d, [int qty = 1]) {
+  if (!d.restaurantOpen) {
+    toast(context, closedRestaurantMessage);
+    return false;
+  }
+  context.read<Cart>().add(d, qty);
+  return true;
 }
