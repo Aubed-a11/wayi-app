@@ -357,13 +357,14 @@ router.post('/clients/menu-mail', auth, adminAuth, async (req, res) => {
   if (!ids.length || ids.length > 200) return res.status(400).json({ error: 'Choisis entre 1 et 200 clients' });
   const { getMenu } = require('../data/store');
   const menu = getMenu();
-  const sections = PERIODS.map(per => ({ label: per.label, hours: per.hours, dishes: menu.filter(d => d.period === per.id) })).filter(sec => sec.dishes.length);
+  const sections = PERIODS.map(per => ({ id: per.id, label: per.label, hours: per.hours, dishes: menu.filter(d => d.period === per.id) })).filter(sec => sec.dishes.length);
+  const total = sections.reduce((n, sec) => n + sec.dishes.length, 0);
   if (!sections.length) return res.status(409).json({ error: 'Aucun plat au menu cette semaine' });
   const results = [];
   for (const id of ids) {
     const u = users.find(x => x.id === id);
     if (!u?.email) { results.push({ id, ok: false, error: 'Client introuvable' }); continue; }
-    const r = await sendEmail({ to: u.email, subject: 'Le menu WAYI de la semaine', html: mails.weeklyMenu({ name: u.name, sections }) });
+    const r = await sendEmail({ to: u.email, subject: 'Le menu WAYI de la semaine', html: mails.weeklyMenu({ name: u.name, sections, total }) });
     results.push({ id, email: u.email, ok: !!r?.success });
   }
   res.json({ sent: results.filter(r => r.ok).length, results });
