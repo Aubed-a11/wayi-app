@@ -7,6 +7,7 @@ import { driversAPI } from '../api';
 import { getSocket, disconnectSocket } from '../socket';
 import { watchPosition, getPositionOnce, gpsMessage } from '../lib/gps';
 import { notifyPhone, askNotificationPermission } from '../lib/native';
+import PushBanner from '../components/PushBanner';
 import { MomoCard, ComptePanel } from '../components/DriverMoney';
 
 // Gain du livreur sur une course : frais de livraison moins 5 % pour WAYI
@@ -371,6 +372,7 @@ export default function DriverScreen() {
           )}
           {gpsError && <div className="dv-note warn">{gpsError}</div>}
           {posMsg && !gpsError && <div className="dv-note ok">{posMsg}</div>}
+          <PushBanner token={state.driverToken} what="nouvelle course" />
 
           {tab === 'dashboard' && (
             <>
