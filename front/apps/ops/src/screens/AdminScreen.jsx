@@ -327,6 +327,15 @@ export default function AdminScreen() {
     finally { setPayBusyId(null); }
   };
 
+  const checkFedapay = async (orderId) => {
+    setPayBusyId(orderId); setAssignError('');
+    try {
+      await adminAPI.checkFedapay(orderId);
+    } catch (err) { setAssignError(err.response?.data?.error || 'Vérification impossible.'); }
+    try { const { data } = await adminAPI.orders({}); setOrders(data.orders); } catch (_) {}
+    setPayBusyId(null);
+  };
+
   const logout = () => { dispatch({ type: 'ADMIN_LOGOUT' }); navigate('admin_login'); };
 
   const restoById = useMemo(() => Object.fromEntries(restaurants.map(r => [r.id, r])), [restaurants]);
@@ -713,6 +722,17 @@ export default function AdminScreen() {
                       {o.paymentProvider === 'kkiapay' && (
                         <div className={`bo-pay ${o.paymentStatus === 'paid' ? 'ok' : 'wait'}`}>
                           Kkiapay : {o.paymentStatus === 'paid' ? `payée${o.paymentTransactionId ? ' (réf. ' + o.paymentTransactionId + ')' : ''}` : 'en attente du paiement'}
+                        </div>
+                      )}
+                      {o.paymentProvider === 'fedapay' && (
+                        <div className={`bo-pay ${o.paymentStatus === 'paid' ? 'ok' : 'wait'}`}>
+                          <b>FedaPay ({o.paymentMethod === 'moov' ? 'Moov Money' : 'MTN MoMo'}) : {o.paymentStatus === 'paid' ? 'paiement confirmé' : 'en attente de confirmation FedaPay'}</b>
+                          <small>Montant : {money(o.total)}{o.paymentFromPhone ? ` · depuis ${o.paymentFromPhone}` : ''}</small>
+                          {o.paymentStatus !== 'paid' && (
+                            <div className="bo-actions">
+                              <button className="bo-btn" disabled={payBusyId === o.id} onClick={() => checkFedapay(o.id)}>{payBusyId === o.id ? 'Vérification...' : 'Vérifier le paiement'}</button>
+                            </div>
+                          )}
                         </div>
                       )}
                       {o.paymentProvider === 'manual' && ['awaiting_payment', 'claimed', 'rejected', 'paid'].includes(o.paymentStatus) && (
