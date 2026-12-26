@@ -240,6 +240,26 @@ router.post('/orders/:id/payment/check', auth, adminAuth, async (req, res) => {
   }
 });
 
+// POST /api/admin/orders/purge { keep: [ids], confirm: 'SUPPRIMER' }
+// Supprime les commandes de test. Une copie de tout est gardee sur le serveur avant.
+router.post('/orders/purge', auth, adminAuth, async (req, res) => {
+  const keep = new Set((Array.isArray(req.body?.keep) ? req.body.keep : []).map(String));
+  if (req.body?.confirm !== 'SUPPRIMER') return res.status(400).json({ error: 'Confirmation manquante' });
+  if (!keep.size) return res.status(400).json({ error: 'Indique au moins une commande à garder' });
+  const store = require('../data/store');
+  const removed = orders.filter(o => !keep.has(String(o.id)));
+  try {
+    const fs = require('fs'); const path = require('path');
+    const dir = path.join(__dirname, '..', 'data', 'sauvegarde'); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `commandes-supprimees-${Date.now()}.json`), JSON.stringify({ at: new Date().toISOString(), by: req.admin?.id || 'admin', orders: removed, receipts: (store.receipts || []).filter(r => !keep.has(String(r.orderId))) }, null, 1));
+  } catch (e) { return res.status(500).json({ error: 'Sauvegarde impossible, rien supprimé : ' + e.message }); }
+  const kept = orders.filter(o => keep.has(String(o.id)));
+  orders.length = 0; orders.push(...kept);
+  if (Array.isArray(store.receipts)) { const kr = store.receipts.filter(r => keep.has(String(r.orderId))); store.receipts.length = 0; store.receipts.push(...kr); }
+  try { if (typeof store.persistToDatabase === 'function') await store.persistToDatabase(); } catch (_) {}
+  res.json({ ok: true, removed: removed.map(o => o.id), kept: kept.map(o => o.id) });
+});
+
 // PUT /api/admin/orders/:id/assign-driver — attribution manuelle d'un livreur par l'admin
 router.put('/orders/:id/assign-driver', auth, adminAuth, (req, res) => {
   const { driverId } = req.body;
