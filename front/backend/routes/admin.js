@@ -351,6 +351,24 @@ router.post('/drivers/:id/resend-access', auth, adminAuth, async (req, res) => {
   res.json({ ok: !!r?.success, email: d.email, simulated: !!r?.simulated });
 });
 
+// POST /api/admin/clients/menu-mail { clientIds: [...] } : envoie le menu de la semaine par e-mail aux clients choisis
+router.post('/clients/menu-mail', auth, adminAuth, async (req, res) => {
+  const ids = Array.isArray(req.body?.clientIds) ? req.body.clientIds.map(String) : [];
+  if (!ids.length || ids.length > 200) return res.status(400).json({ error: 'Choisis entre 1 et 200 clients' });
+  const { getMenu } = require('../data/store');
+  const menu = getMenu();
+  const sections = PERIODS.map(per => ({ label: per.label, hours: per.hours, dishes: menu.filter(d => d.period === per.id) })).filter(sec => sec.dishes.length);
+  if (!sections.length) return res.status(409).json({ error: 'Aucun plat au menu cette semaine' });
+  const results = [];
+  for (const id of ids) {
+    const u = users.find(x => x.id === id);
+    if (!u?.email) { results.push({ id, ok: false, error: 'Client introuvable' }); continue; }
+    const r = await sendEmail({ to: u.email, subject: 'Le menu WAYI de la semaine', html: mails.weeklyMenu({ name: u.name, sections }) });
+    results.push({ id, email: u.email, ok: !!r?.success });
+  }
+  res.json({ sent: results.filter(r => r.ok).length, results });
+});
+
 // POST /api/admin/clients — l'équipe crée un compte client pour quelqu'un.
 // Mot de passe temporaire généré ici et envoyé par e-mail au client.
 router.post('/clients', auth, adminAuth, async (req, res) => {
