@@ -400,3 +400,4 @@ router.get('/webhook/whatsapp', (req, res) => {
 });
 
 module.exports = router;
+module.exports.confirmFedapayOrder = confirmFedapayOrder;

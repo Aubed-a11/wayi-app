@@ -210,6 +210,24 @@ router.put('/orders/:id/payment', auth, adminAuth, (req, res) => {
   res.json({ order });
 });
 
+// POST /api/admin/orders/:id/payment/check : redemande a FedaPay si le paiement est passe
+router.post('/orders/:id/payment/check', auth, adminAuth, async (req, res) => {
+  const order = orders.find(o => o.id === req.params.id);
+  if (!order) return res.status(404).json({ error: 'Commande introuvable' });
+  if (order.paymentProvider !== 'fedapay') return res.status(409).json({ error: "Cette commande n'est pas payée par FedaPay." });
+  try {
+    const { confirmFedapayOrder } = require('./payments');
+    const r = await confirmFedapayOrder(order);
+    if (r.ok) {
+      try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') await persistToDatabase(); } catch (_) {}
+      return res.json({ ok: true, order });
+    }
+    return res.status(r.pending ? 409 : 402).json({ ok: false, pending: !!r.pending, error: r.error, order });
+  } catch (e) {
+    return res.status(502).json({ ok: false, error: 'FedaPay ne répond pas : ' + e.message });
+  }
+});
+
 // PUT /api/admin/orders/:id/assign-driver — attribution manuelle d'un livreur par l'admin
 router.put('/orders/:id/assign-driver', auth, adminAuth, (req, res) => {
   const { driverId } = req.body;
