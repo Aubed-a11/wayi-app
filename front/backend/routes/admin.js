@@ -388,6 +388,19 @@ router.post('/clients/menu-mail', auth, adminAuth, async (req, res) => {
   res.json({ sent: results.filter(r => r.ok).length, results });
 });
 
+// POST /api/admin/clients/channel-mail { clientIds?: [...], all?: true } : invite les clients à suivre la chaîne WhatsApp WAYI
+router.post('/clients/channel-mail', auth, adminAuth, async (req, res) => {
+  let list = Array.isArray(req.body?.clientIds) ? users.filter(u => req.body.clientIds.map(String).includes(u.id)) : (req.body?.all ? users.slice() : []);
+  list = list.filter(u => u?.email && !/@wayibenin\.com$/i.test(u.email));
+  if (!list.length || list.length > 500) return res.status(400).json({ error: 'Aucun client à contacter' });
+  const results = [];
+  for (const u of list) {
+    const r = await sendEmail({ to: u.email, subject: 'WAYI a sa chaîne WhatsApp : abonne-toi', html: mails.channelInvite({ name: u.name }) });
+    results.push({ id: u.id, ok: !!r?.success });
+  }
+  res.json({ total: list.length, sent: results.filter(r => r.ok).length });
+});
+
 // POST /api/admin/clients — l'équipe crée un compte client pour quelqu'un.
 // Mot de passe temporaire généré ici et envoyé par e-mail au client.
 router.post('/clients', auth, adminAuth, async (req, res) => {
