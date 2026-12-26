@@ -21,13 +21,14 @@ class Dish {
   final List<String> advantages;
   final bool demo;
   final bool popular;
+  final bool restaurantOpen;
 
   Dish({
     required this.id, required this.name, required this.desc, required this.price, this.image,
     required this.period, required this.category, required this.taste,
     required this.restaurantId, required this.restaurantName, this.restaurantLogo, this.restaurantLogoOverlay, this.restaurantTagline,
     required this.prepTime, this.composition = const [], this.advantages = const [],
-    this.demo = false, this.popular = false,
+    this.demo = false, this.popular = false, this.restaurantOpen = true,
   });
 
   static List<String> _lines(dynamic v) => asStr(v).split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
@@ -53,6 +54,7 @@ class Dish {
       advantages: _lines(j['advantages']),
       demo: j['demo'] == true,
       popular: j['isPopular'] == true,
+      restaurantOpen: r['isOpen'] != false,
     );
   }
 
