@@ -115,7 +115,24 @@ const orderCancelled = (d) => layout({
 });
 
 // Message libre deja ecrit en HTML : on l'habille avec la mise en page
+// Menu de la semaine : plats groupes par moment de la journee, bouton de commande
+const weeklyMenu = ({ name, sections, url = SITE }) => layout({
+  preheader: 'Le menu WAYI de la semaine : petit-déjeuner, déjeuner et dîner.',
+  body: hello(name) + title('Le menu WAYI de la semaine') + p('Voici ce qui t\'attend cette semaine sur WAYI. Choisis ton plat, on te le livre chaud.')
+    + sections.map(sec => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 6px;">
+      <tr><td style="${FONT}padding:0 0 8px;font-size:17px;font-weight:800;color:${INK};">${esc(sec.label)} <span style="font-size:12.5px;font-weight:600;color:${MUTED};">${esc(sec.hours || '')}</span></td></tr>
+      ${sec.dishes.map(d => `<tr><td style="padding:6px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${SOFT};border-radius:14px;">
+        <tr>
+          ${d.image ? `<td width="76" style="padding:8px 0 8px 8px;"><img src="${esc(d.image)}" width="68" height="68" alt="" style="display:block;width:68px;height:68px;object-fit:cover;border-radius:10px;border:0;"></td>` : ''}
+          <td style="${FONT}padding:10px 12px;"><div style="font-size:14.5px;font-weight:700;color:${INK};">${esc(String(d.name).trim())}</div>${d.desc ? `<div style="font-size:12.5px;color:${MUTED};margin-top:2px;">${esc(String(d.desc).slice(0, 90))}</div>` : ''}</td>
+          <td align="right" style="${FONT}padding:10px 14px 10px 0;font-size:14.5px;font-weight:800;color:${BRAND_DARK};white-space:nowrap;">${Number(d.price || 0).toLocaleString('fr-FR')} F</td>
+        </tr></table></td></tr>`).join('')}
+    </table>`).join('')
+    + `<div style="height:14px"></div>` + button('Passe ta commande', url)
+    + small('Livraison à Cotonou, Abomey-Calavi et environs.'),
+});
+
 const wrap = (html, subject = '') => (/data-wayi-mail/.test(html || '') ? html
   : layout({ preheader: subject, body: (subject ? title(esc(subject)) : '') + `<div style="${FONT}font-size:15px;line-height:1.6;color:#374151;">${html || ''}</div>` }));
 
-module.exports = { layout, wrap, title, p, small, codeBox, infoBox, button, verificationCode, passwordReset, welcomeAccount, orderConfirmed, orderDelivered, orderCancelled, SITE };
+module.exports = { layout, wrap, title, p, small, codeBox, infoBox, button, verificationCode, passwordReset, welcomeAccount, orderConfirmed, orderDelivered, orderCancelled, weeklyMenu, SITE };
