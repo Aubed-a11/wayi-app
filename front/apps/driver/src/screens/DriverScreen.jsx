@@ -26,9 +26,22 @@ function DeliveryPoint({ landmark, mapsLink }) {
       {landmark && <div className="delivery-landmark"><MapPin size={13} aria-hidden="true" /> Repère : {landmark}</div>}
       {mapsLink && (
         <a className="maps-btn" href={mapsLink} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>
-          <Navigation size={16} aria-hidden="true" /> Ouvrir dans Maps
+          <Navigation size={16} aria-hidden="true" /> Aller chez le client
         </a>
       )}
+    </div>
+  );
+}
+
+// Bouton qui ouvre l'itineraire vers le restaurant dans Google Maps (ou l'appli Maps du telephone)
+function RestaurantRoute({ point, name }) {
+  if (!point || point.lat == null || point.lng == null) return null;
+  const href = `https://www.google.com/maps/dir/?api=1&destination=${Number(point.lat).toFixed(6)},${Number(point.lng).toFixed(6)}&travelmode=driving`;
+  return (
+    <div className="delivery-point">
+      <a className="maps-btn" href={href} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>
+        <Navigation size={16} aria-hidden="true" /> Aller au restaurant{name ? ` (${name})` : ''}
+      </a>
     </div>
   );
 }
@@ -371,6 +384,7 @@ export default function DriverScreen() {
                     <div><span className="ico dark"><Store size={16} aria-hidden="true" /></span><p><small>Récupération</small><b>{active.restaurantName}</b></p></div>
                     <div><span className="ico"><MapPin size={16} aria-hidden="true" /></span><p><small>Livraison</small><b>{active.address}</b></p></div>
                   </div>
+                  {active.status !== 'on_the_way' && <RestaurantRoute point={active.tracking?.restaurant} name={active.restaurantName} />}
                   <DeliveryPoint landmark={active.landmark} mapsLink={active.mapsLink} />
                   {!gpsOk && (
                     <div className="dv-share">
@@ -496,6 +510,7 @@ export default function DriverScreen() {
               <div><span className="ico dark"><Store size={16} aria-hidden="true" /></span><p><small>Récupération</small><b>{incomingPing.restaurantName}</b></p></div>
               <div><span className="ico"><MapPin size={16} aria-hidden="true" /></span><p><small>Livraison</small><b>{incomingPing.address}</b></p></div>
             </div>
+            <RestaurantRoute point={incomingPing.restaurantPoint} name={incomingPing.restaurantName} />
             <DeliveryPoint landmark={incomingPing.landmark} mapsLink={incomingPing.mapsLink} />
             {incomingPing.readyAtLabel && (
               <div className="dv-ready">
