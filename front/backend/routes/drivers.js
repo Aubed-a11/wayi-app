@@ -169,6 +169,7 @@ router.get('/dashboard', auth, driverAuth, (req, res) => {
     incomingPing: incomingPing ? {
       orderId: incomingPing.id, restaurantName: incomingPing.restaurantName, restaurantIcon: incomingPing.restaurantIcon,
       address: incomingPing.address, landmark: incomingPing.landmark || '', mapsLink: incomingPing.mapsLink || null, deliveryFee: incomingPing.deliveryFee,
+      restaurantPoint: (() => { const r = require('../data/store').getRestaurantById(incomingPing.restaurantId); return r && r.lat != null ? { lat: r.lat, lng: r.lng } : null; })(),
       estimatedEarnings: ledger.driverGain(incomingPing),
       expiresAt: incomingPing.pingExpiresAt,
       ...require('../services/dispatch').timingFor(incomingPing, incomingPing.pingedTravelMinutes || 0),
