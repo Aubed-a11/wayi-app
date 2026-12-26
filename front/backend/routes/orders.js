@@ -95,7 +95,7 @@ router.post('/', auth, (req, res) => {
     const total = subtotal + deliveryFee - discount - deliveryDiscount;
 
     const order = {
-      id: `WY-${new Date().getFullYear()}-${String(orders.length + 1).padStart(4, '0')}`,
+      id: (() => { const y = new Date().getFullYear(); const max = orders.reduce((m, x) => { const g = String(x.id || '').match(new RegExp(`^WY-${y}-(\\d+)$`)); return g ? Math.max(m, Number(g[1])) : m; }, 0); return `WY-${y}-${String(max + 1).padStart(4, '0')}`; })(),
       batchId,
       userId: req.user.id,
       restaurantId,
