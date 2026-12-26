@@ -174,6 +174,24 @@ router.post('/dishes', auth, adminAuth, (req, res) => {
   res.status(201).json({ dish: enrichDish(dish), message: 'Plat ajouté au menu du jour' });
 });
 
+// POST /api/admin/dishes/photo { restaurantId, data (base64), ext } : photo d'un plat ajoutee par l'equipe
+router.post('/dishes/photo', auth, adminAuth, (req, res) => {
+  const fs = require('fs'); const path = require('path');
+  const { data, ext, restaurantId } = req.body || {};
+  const type = String(ext || 'jpg').toLowerCase().replace('jpeg', 'jpg');
+  if (!['jpg', 'png', 'webp'].includes(type)) return res.status(400).json({ error: 'Format non accepté' });
+  const buf = Buffer.from(String(data || ''), 'base64');
+  if (buf.length < 1000 || buf.length > 3 * 1024 * 1024) return res.status(400).json({ error: 'Photo vide ou trop lourde' });
+  const sig = buf.subarray(0, 4).toString('hex');
+  if (!(sig.startsWith('ffd8ff') || sig.startsWith('89504e47') || sig.startsWith('52494646'))) return res.status(400).json({ error: "Ce fichier n'est pas une image." });
+  const dir = path.join(__dirname, '..', 'uploads', 'dishes'); fs.mkdirSync(dir, { recursive: true });
+  const safeId = String(restaurantId || 'admin').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 60) || 'admin';
+  const name = `${safeId}-${uuidv4()}.${type}`;
+  fs.writeFileSync(path.join(dir, name), buf);
+  const base = (process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  res.status(201).json({ url: `${base}/uploads/dishes/${name}` });
+});
+
 // PUT /api/admin/dishes/:id
 router.put('/dishes/:id', auth, adminAuth, (req, res) => {
   const dish = updateDish(req.params.id, req.body);
@@ -510,7 +528,20 @@ router.post('/merchants', auth, adminAuth, async (req, res) => {
     stats: { monthlyOrders: 0, monthlyRevenue: 0, totalOrders: 0, totalRevenue: 0 },
     createdAt: new Date().toISOString(),
   };
+  // Formule choisie a la creation (Ahovi, Ahossi, Aholou) : abonnement et priorite d'affichage
+  const planCfg = req.body.plan && PLATFORM_CONFIG.subscriptionPlans?.[req.body.plan];
+  if (planCfg) {
+    merchant.subscription = { plan: req.body.plan, monthlyFee: planCfg.price, active: true, since: new Date().toISOString() };
+    restaurant.priorityScore = ({ 1: 60, 2: 70, 3: 80 })[planCfg.priority] ?? restaurant.priorityScore;
+  }
   merchants.push(merchant);
+  try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') persistToDatabase(); } catch (_) {}
+
+  // Identifiants remis a la main par l'equipe (pas d'e-mail envoye)
+  if (req.body.noEmail) {
+    const { password: _p, inbox: _i, fcmTokens: _f, ...safeM } = merchant;
+    return res.status(201).json({ restaurant, merchant: safeM, message: 'Restaurant et compte créés', login: { url: 'https://admin.wayibenin.com', email, password: tempPassword } });
+  }
 
   const emailResult = await sendEmail({
     to: email,
