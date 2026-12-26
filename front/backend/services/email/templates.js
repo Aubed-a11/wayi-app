@@ -169,7 +169,21 @@ const weeklyMenu = ({ name, sections, url = SITE, total }) => {
   return layout({ preheader: `Bonjour ${first}, ${total} plats t'attendent cette semaine sur WAYI.`, body });
 };
 
+
+const CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEAQ3gChq6FlEhhgQ35';
+const channelInvite = ({ name, url = CHANNEL_URL }) => layout({
+  preheader: 'WAYI a sa chaîne WhatsApp officielle : abonne-toi.',
+  body: [
+    title('WAYI a sa chaîne WhatsApp'),
+    hello(name),
+    p('Nous venons de lancer la chaîne WhatsApp officielle <b>WAYI Bénin</b>. Tu y trouveras en premier la carte de la semaine, les nouveaux restaurants partenaires, les offres et toutes les nouveautés WAYI.'),
+    p('Un clic pour t\'abonner : tu ne rates plus rien, et personne ne voit ton numéro.'),
+    button('Suivre la chaîne WAYI', url),
+    small('Partage aussi le lien à tes proches : ' + `<a href="${url}" style="color:${BRAND};">${url}</a>`),
+  ].join(''),
+});
+
 const wrap = (html, subject = '') => (/data-wayi-mail/.test(html || '') ? html
   : layout({ preheader: subject, body: (subject ? title(esc(subject)) : '') + `<div style="${FONT}font-size:15px;line-height:1.6;color:#374151;">${html || ''}</div>` }));
 
-module.exports = { layout, wrap, title, p, small, codeBox, infoBox, button, verificationCode, passwordReset, welcomeAccount, orderConfirmed, orderDelivered, orderCancelled, weeklyMenu, SITE };
+module.exports = { layout, wrap, title, p, small, codeBox, infoBox, button, verificationCode, passwordReset, welcomeAccount, orderConfirmed, orderDelivered, orderCancelled, weeklyMenu, channelInvite, SITE };
