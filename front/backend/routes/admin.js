@@ -204,8 +204,20 @@ router.put('/orders/:id/payment', auth, adminAuth, (req, res) => {
   const { action } = req.body;
   const order = orders.find(o => o.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'Commande introuvable' });
-  if (order.paymentProvider !== 'manual') return res.status(409).json({ error: "Cette commande n'est pas en paiement manuel." });
   if (!['confirm', 'reject'].includes(action)) return res.status(400).json({ error: 'action doit être confirm ou reject' });
+  // FedaPay : l'admin a vu la transaction approuvee sur le tableau de bord FedaPay et confirme a la main
+  if (order.paymentProvider === 'fedapay' && action === 'confirm') {
+    if (order.paymentStatus !== 'paid') {
+      order.paymentStatus = 'paid';
+      order.paidAt = new Date().toISOString();
+      order.paymentConfirmedBy = req.admin?.id || 'admin';
+      order.paymentConfirmedManually = true;
+      try { const { emitOrderStatusChange } = require('../services/realtime'); emitOrderStatusChange(order.id, order.status, { paymentConfirmed: true }); } catch (_) {}
+      try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') persistToDatabase(); } catch (_) {}
+    }
+    return res.json({ order });
+  }
+  if (order.paymentProvider !== 'manual') return res.status(409).json({ error: "Cette commande n'est pas en paiement manuel." });
   settleManualPayment(order, action, req.admin?.id || 'admin');
   res.json({ order });
 });
