@@ -6,6 +6,7 @@ import { StatusBar, Spinner } from '../components/UI';
 import { merchantAPI } from '../api';
 import DriverTracking from '../components/DriverTracking';
 import { notifyPhone, askNotificationPermission } from '../lib/native';
+import PushBanner from '../components/PushBanner';
 import { Ico } from '../components/Ico3D';
 
 const PERIODS = [
@@ -382,6 +383,7 @@ export default function MerchantScreen() {
 
         <div className="mr-wrap mr-body">
           {actionError && <div className="mr-note warn">{actionError}</div>}
+          <PushBanner token={state.merchantToken} what="nouvelle commande" />
 
           {tab === 'orders' && (
             <>
