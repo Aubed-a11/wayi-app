@@ -170,6 +170,61 @@ const weeklyMenu = ({ name, sections, url = SITE, total }) => {
 };
 
 
+// Dimanche de fin d'année : 3 plats africains mis en avant + comment commander
+const sundayFeast = ({ name, dishes = [], url = SITE }) => {
+  const first = esc(String(name || '').split(' ')[0] || '');
+  const card = (d) => `<tr><td style="padding:0 0 14px;">
+    <a href="${url}" style="text-decoration:none;display:block;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #F0E6DC;">
+      <tr><td style="padding:0;line-height:0;"><img src="${esc(d.image)}" width="500" alt="${esc(String(d.name).trim())}" style="display:block;width:100%;height:190px;object-fit:cover;border:0;"></td></tr>
+      <tr><td style="padding:14px 16px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td style="${FONT}font-size:17px;font-weight:900;color:${INK};line-height:1.3;">${esc(String(d.name).trim())}</td>
+          <td align="right" style="white-space:nowrap;"><span style="${FONT}display:inline-block;padding:6px 12px;border-radius:999px;background:${BRAND};color:#ffffff;font-size:14px;font-weight:900;">${Number(d.price || 0).toLocaleString('fr-FR')} F</span></td>
+        </tr></table>
+        <div style="${FONT}margin-top:6px;font-size:13.5px;line-height:1.5;color:${MUTED};">${esc(d.pitch || '')}</div>
+      </td></tr>
+    </table></a></td></tr>`;
+  const step = (n, t, s) => `<tr><td style="padding:0 0 12px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      <td valign="top" style="padding-right:12px;"><div style="${FONT}width:30px;height:30px;line-height:30px;border-radius:50%;background:${BRAND};color:#fff;text-align:center;font-size:15px;font-weight:900;">${n}</div></td>
+      <td valign="top" style="${FONT}font-size:14.5px;line-height:1.5;color:#374151;"><b style="color:${INK};">${t}</b><br>${s}</td></tr></table></td></tr>`;
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:22px;overflow:hidden;background:${BRAND};background-image:linear-gradient(135deg,#FF8A2B,${BRAND},${BRAND_DARK});">
+      <tr><td style="padding:28px 24px 26px;">
+        <div style="${FONT}font-size:14px;font-weight:700;color:#FFE7D3;">Bonjour ${first},</div>
+        <div style="${FONT}margin-top:8px;font-size:30px;line-height:1.12;font-weight:900;color:#ffffff;letter-spacing:-0.5px;">C'est le dernier<br>dimanche de l'année !</div>
+        <div style="${FONT}margin-top:12px;font-size:15px;line-height:1.55;color:#FFF4EB;">Les fêtes sont là, la famille est réunie... alors aujourd'hui, pas de corvée en cuisine. Laisse WAYI t'apporter un bon déjeuner bien de chez nous, et profite de chaque moment avec tes proches.</div>
+        <div style="height:16px;"></div>
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:14px;background:#ffffff;">
+          <a href="${url}" style="${FONT}display:inline-block;padding:14px 28px;font-size:15.5px;font-weight:900;color:${BRAND_DARK};text-decoration:none;border-radius:14px;">Je commande le déjeuner</a>
+        </td></tr></table>
+      </td></tr>
+    </table>
+    <div style="${FONT}margin:28px 0 14px;font-size:21px;font-weight:900;color:${INK};">Nos coups de cœur pour ce dimanche</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${dishes.map(card).join('')}</table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 0;background:${SOFT};border-radius:20px;">
+      <tr><td style="padding:22px 20px 10px;">
+        <div style="${FONT}font-size:19px;font-weight:900;color:${INK};margin-bottom:14px;">Commander, c'est simple</div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          ${step(1, 'Va sur wayibenin.com', 'Connecte-toi avec ton compte WAYI.')}
+          ${step(2, 'Choisis tes plats', 'Ajoute-les au panier, autant que de gourmands à table.')}
+          ${step(3, 'Indique ton adresse', 'Ton adresse avec un repère, ou ta position sur la carte.')}
+          ${step(4, 'Paie comme tu veux', 'Mobile Money, carte, ou espèces à la livraison.')}
+          ${step(5, 'Régale-toi', 'Ton livreur t\'apporte tout chaud, et tu le suis en direct.')}
+        </table>
+      </td></tr>
+    </table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;border-radius:20px;background:${INK};background-image:linear-gradient(135deg,${INK},#3A1D12);">
+      <tr><td align="center" style="padding:24px 22px;">
+        <div style="${FONT}font-size:20px;font-weight:900;color:#ffffff;">Bon dimanche et bonnes fêtes en famille !</div>
+        <div style="${FONT}margin-top:6px;font-size:14px;color:#E5E7EB;">Toute l'équipe WAYI te souhaite une belle fin d'année.</div>
+        <div style="height:14px;"></div>${button('Passe ta commande', url)}
+      </td></tr>
+    </table>
+    ${small('Livraison à Cotonou, Abomey-Calavi et environs. Déjeuner servi de 12h à 15h.')}`;
+  return layout({ preheader: `${first}, dernier dimanche de l'année : on t'apporte le déjeuner en famille.`, body });
+};
+
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEAQ3gChq6FlEhhgQ35';
 const channelInvite = ({ name, url = CHANNEL_URL }) => layout({
   preheader: 'WAYI a sa chaîne WhatsApp officielle : abonne-toi.',
@@ -186,4 +241,4 @@ const channelInvite = ({ name, url = CHANNEL_URL }) => layout({
 const wrap = (html, subject = '') => (/data-wayi-mail/.test(html || '') ? html
   : layout({ preheader: subject, body: (subject ? title(esc(subject)) : '') + `<div style="${FONT}font-size:15px;line-height:1.6;color:#374151;">${html || ''}</div>` }));
 
-module.exports = { layout, wrap, title, p, small, codeBox, infoBox, button, verificationCode, passwordReset, welcomeAccount, orderConfirmed, orderDelivered, orderCancelled, weeklyMenu, channelInvite, SITE };
+module.exports = { layout, wrap, title, p, small, codeBox, infoBox, button, verificationCode, passwordReset, welcomeAccount, orderConfirmed, orderDelivered, orderCancelled, weeklyMenu, channelInvite, sundayFeast, SITE };
