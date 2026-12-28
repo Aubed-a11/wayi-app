@@ -7,6 +7,7 @@ import HomeScreen    from './screens/HomeScreen';
 import { lazy, Suspense, useEffect } from 'react';
 import { setBackHandler, isNative } from './lib/native';
 import PushBanner from './components/PushBanner';
+import InboxNotice from './components/InboxNotice';
 import toast from 'react-hot-toast';
 import { ordersAPI, paymentsAPI } from './api';
 
@@ -121,6 +122,7 @@ export default function App() {
       {!isNative && state.token && !['splash', 'login', 'welcome'].includes(state.screen) && (
         <PushBanner token={state.token} what="étape de ta commande" floating />
       )}
+      {state.token && !['splash', 'login', 'welcome'].includes(state.screen) && <InboxNotice />}
     </div>
   );
 }
