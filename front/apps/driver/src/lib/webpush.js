@@ -44,3 +44,11 @@ export async function testWebPush(token) {
     return r.ok ? (await r.json()).ok : false;
   } catch { return false; }
 }
+
+// Notifications deja activees sur un autre appareil de ce compte ?
+export async function pushStatus(token) {
+  try {
+    const r = await fetch(`${API_BASE}/devices/webpush/status`, { headers: { Authorization: `Bearer ${token}` } });
+    return r.ok ? await r.json() : { wanted: false, devices: 0 };
+  } catch { return { wanted: false, devices: 0 }; }
+}
