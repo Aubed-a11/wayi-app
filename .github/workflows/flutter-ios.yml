@@ -18,8 +18,8 @@ permissions:
 
 jobs:
   ios:
-    # macos-14 : plus de Mac disponibles chez GitHub que macos-latest (moins d'attente)
-    runs-on: macos-14
+    # macos-15 : Mac precis plutot que macos-latest (moins d attente)
+    runs-on: macos-15
     timeout-minutes: 60
     defaults:
       run:
