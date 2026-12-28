@@ -36,8 +36,19 @@ router.post('/webpush', auth, (req, res) => {
   if (!account) return res.status(404).json({ error: 'Compte introuvable' });
   const { users, drivers, merchants, admins } = require('../data/store');
   if (!require('../services/webpush').addSubscription(account, req.body?.subscription, [users, drivers, merchants, admins])) return res.status(400).json({ error: 'Abonnement invalide' });
+  // Une fois activees sur un appareil, les notifications sont voulues pour tout le compte :
+  // chaque autre appareil ou ce compte est ouvert les active au premier toucher.
+  account.pushWanted = true;
   try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') persistToDatabase(); } catch (_) {}
   res.json({ ok: true });
+});
+
+// GET /api/devices/webpush/status : notifications deja activees sur un appareil de ce compte ?
+router.get('/webpush/status', auth, (req, res) => {
+  const account = accountFor(req.user);
+  if (!account) return res.status(404).json({ error: 'Compte introuvable' });
+  const devices = (account.webPushSubs || []).length;
+  res.json({ wanted: !!account.pushWanted || devices > 0, devices });
 });
 
 router.post('/webpush/test', auth, async (req, res) => {
