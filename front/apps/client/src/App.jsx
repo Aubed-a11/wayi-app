@@ -5,7 +5,8 @@ import LoginScreen   from './screens/LoginScreen';
 import WelcomeScreen from './screens/WelcomeScreen';
 import HomeScreen    from './screens/HomeScreen';
 import { lazy, Suspense, useEffect } from 'react';
-import { setBackHandler } from './lib/native';
+import { setBackHandler, isNative } from './lib/native';
+import PushBanner from './components/PushBanner';
 import toast from 'react-hot-toast';
 import { ordersAPI, paymentsAPI } from './api';
 
@@ -117,6 +118,9 @@ export default function App() {
       <Suspense fallback={<div className="screen" />}>
         {screens[state.screen] || <HomeScreen />}
       </Suspense>
+      {!isNative && state.token && !['splash', 'login', 'welcome'].includes(state.screen) && (
+        <PushBanner token={state.token} what="étape de ta commande" floating />
+      )}
     </div>
   );
 }
