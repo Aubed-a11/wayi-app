@@ -8,6 +8,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { setBackHandler, isNative } from './lib/native';
 import PushBanner from './components/PushBanner';
 import InboxNotice from './components/InboxNotice';
+import OrderPushPrompt from './components/OrderPushPrompt';
 import toast from 'react-hot-toast';
 import { ordersAPI, paymentsAPI } from './api';
 
@@ -119,7 +120,8 @@ export default function App() {
       <Suspense fallback={<div className="screen" />}>
         {screens[state.screen] || <HomeScreen />}
       </Suspense>
-      {!isNative && state.token && !['splash', 'login', 'welcome'].includes(state.screen) && (
+      {!isNative && state.token && state.screen === 'track' && <OrderPushPrompt token={state.token} />}
+      {!isNative && state.token && !['splash', 'login', 'welcome', 'track'].includes(state.screen) && (
         <PushBanner token={state.token} what="étape de ta commande" floating />
       )}
       {state.token && !['splash', 'login', 'welcome'].includes(state.screen) && <InboxNotice />}
