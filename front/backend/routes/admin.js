@@ -388,6 +388,24 @@ router.post('/clients/menu-mail', auth, adminAuth, async (req, res) => {
   res.json({ sent: results.filter(r => r.ok).length, results });
 });
 
+// POST /api/admin/clients/announce { title, body, clientIds? | all: true } : message WAYI dans l'espace des clients
+// (boite de notifications du compte + notification du navigateur ou de l'appli quand elle est activee)
+router.post('/clients/announce', auth, adminAuth, async (req, res) => {
+  const title = String(req.body?.title || '').trim().slice(0, 80);
+  const body = String(req.body?.body || '').trim().slice(0, 400);
+  if (!title || !body) return res.status(400).json({ error: 'Titre et message requis' });
+  const list = Array.isArray(req.body?.clientIds) ? users.filter(u => req.body.clientIds.map(String).includes(u.id)) : (req.body?.all ? users.slice() : []);
+  if (!list.length) return res.status(400).json({ error: 'Aucun client' });
+  const { pushTo } = require('../services/push');
+  let withPush = 0;
+  for (const u of list) {
+    if ((u.webPushSubs || []).length || (u.fcmTokens || []).length) withPush++;
+    try { await pushTo(u, { title, body, data: { type: 'announce' } }); } catch (_) { /* on continue */ }
+  }
+  try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') persistToDatabase(); } catch (_) {}
+  res.json({ total: list.length, withPush });
+});
+
 // POST /api/admin/clients/feast-mail { all: true, dishIds: [...], pitches: {...}, testEmail? } : e-mail festif du dimanche
 router.post('/clients/feast-mail', auth, adminAuth, async (req, res) => {
   const { getMenu } = require('../data/store');
