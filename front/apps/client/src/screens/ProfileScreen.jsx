@@ -6,6 +6,7 @@ import { useApp } from '../context/AppContext';
 import { StatusBar, BottomNav, Spinner, Ico, ico } from '../components/UI';
 import { DishImg, Empty, fcfa, toCartItem } from '../components/Wayi';
 import AddressSheet from '../components/AddressSheet';
+import NotifCard from '../components/NotifCard';
 import { ordersAPI, authAPI, aiAPI } from '../api';
 import { useBackClose } from '../lib/native';
 
@@ -393,6 +394,8 @@ export default function ProfileScreen() {
               <ChevronRight size={18} aria-hidden="true" />
             </button>
           )}
+
+          <NotifCard token={state.token} />
 
           <div className="pf-quick">
             {[['orders', 'historique', 'Commandes'], ['addresses', 'adresse', 'Adresses'], ['favorites', 'favoris', 'Favoris'], ['help', 'yivi', 'Yivi']].map(([k, i, l]) => (
