@@ -5,7 +5,22 @@ import { useApp } from '../context/AppContext';
 import { Spinner } from '../components/UI';
 import { authAPI, signupAPI, menuAPI } from '../api';
 import { openSpace, rememberClient, ROLE_LABEL } from '../lib/roles';
+import { webPushSupported, enableWebPush } from '../lib/webpush';
+import { isNative } from '../lib/native';
 import '../auth.css';
+
+// Demande « Autoriser les notifications ? » dans le meme geste que le clic
+// (connexion ou validation du code) : les navigateurs exigent un clic.
+function askPushNow() {
+  try {
+    if (isNative || !webPushSupported() || Notification.permission !== 'default') return Promise.resolve(null);
+    return Notification.requestPermission().catch(() => null);
+  } catch { return Promise.resolve(null); }
+}
+function subscribeLater(perm, token) {
+  if (!perm || !token) return;
+  perm.then((p) => { if (p === 'granted') enableWebPush(token).catch(() => {}); });
+}
 
 // Force du mot de passe (indication simple pour l'inscription)
 function strength(pwd) {
@@ -69,9 +84,12 @@ export default function LoginScreen() {
   const handleSubmit = async () => {
     if (mode === 'login') {
       if (!form.email || !form.password) { setError('E-mail et mot de passe requis'); return; }
+      const perm = askPushNow();
       setLoading(true);
       try {
         const { data } = await authAPI.loginAny({ email: form.email.trim(), password: form.password });
+        const cli = data.accounts.find(a => a.role === 'client');
+        if (cli) subscribeLater(perm, cli.token);
         if (data.accounts.length === 1) enter(data.accounts[0]);
         else { setAccounts(data.accounts); setMode('choose'); }
       } catch (err) {
@@ -140,6 +158,7 @@ export default function LoginScreen() {
   const verifyCode = async () => {
     const full = code.join('');
     if (full.length !== 6) { setError('Entre le code à 6 chiffres'); return; }
+    const perm = role === 'client' ? askPushNow() : null;
     setLoading(true);
     try {
       const payload = { email: form.email.trim(), code: full };
@@ -154,6 +173,7 @@ export default function LoginScreen() {
           user = { ...user, photo: r.data.url };
         } catch (_) { /* la photo pourra etre ajoutee depuis le profil */ }
       }
+      subscribeLater(perm, data.token);
       enter({ role: 'client', token: data.token, user });
     } catch (err) {
       setError(err.response?.data?.error || 'Code invalide');
