@@ -27,7 +27,7 @@ const sharp = require('sharp');
 const QRCode = require('qrcode');
 const PDFDocument = require('pdfkit');
 
-const W = 1240, H = 1754; // A4 a 150 dpi
+const W = 1086, H = 1448; // format du template WAYI (3:4)
 const ORANGE = '#F2690D', RED = '#A8321F', INK = '#15181F', MUTED = '#5B6170', SOFT = '#FFF4EB';
 const FONT = "Montserrat, 'DejaVu Sans', Arial, sans-serif";
 const SITE = 'https://www.wayibenin.com';
@@ -95,101 +95,109 @@ async function pickDishes(dishes, max = 4) {
   return out;
 }
 
+// Template WAYI fourni par l'equipe (WAYI_Template_Restaurant_Final) reproduit a l'identique,
+// rempli avec les vraies donnees : logo, nom, plats (1 a 4) avec photo, nom et prix.
 async function buildSvg(restaurant, dishes) {
-  const [logoR, logoW, qr] = await Promise.all([
-    loadImage(restaurant.logo).then(b => fit(b, 220, 220, { contain: true })),
-    fit(fs.readFileSync(path.join(__dirname, '..', 'assets', 'wayi-logo.png')), 220, 220, { contain: true }),
-    QRCode.toString(SITE, { type: 'svg', margin: 0, color: { dark: INK, light: '#FFFFFF' } }),
+  const wayiBuf = fs.readFileSync(path.join(__dirname, '..', 'assets', 'wayi-logo.png'));
+  const [logoR, logoW, logoQr, qr] = await Promise.all([
+    loadImage(restaurant.logo).then(b => fit(b, 420, 200, { contain: true })),
+    fit(wayiBuf, 280, 280, { contain: true }),
+    fit(wayiBuf, 90, 90, { contain: true }),
+    QRCode.toString(SITE, { type: 'svg', margin: 0, errorCorrectionLevel: 'H', color: { dark: '#2B1A12', light: '#FFFFFF' } }),
   ]);
   if (!logoR) throw Object.assign(new Error('Logo du restaurant illisible'), { code: 'NO_LOGO' });
 
-  const name = String(restaurant.name || '').trim();
-  const titleLines = wrap(name, 18, 2);
-  const titleSize = titleLines.some(l => l.length > 14) ? 72 : 84;
+  const T = (x, y, txt, size, weight, fill, anchor = 'middle', extra = '') =>
+    `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="${FONT}" font-size="${size}" font-weight="${weight}" fill="${fill}" ${extra}>${esc(txt)}</text>`;
 
-  let y = 70;
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${ORANGE}"/><stop offset="1" stop-color="${RED}"/></linearGradient>
-    <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#15181F" flood-opacity="0.13"/></filter>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F57A1A"/><stop offset="0.55" stop-color="${ORANGE}"/><stop offset="1" stop-color="#E4570B"/></linearGradient>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#C2410C" flood-opacity="0.18"/></filter>
   </defs>
-  <rect width="${W}" height="${H}" fill="#FFFFFF"/>
-  <rect width="${W}" height="14" fill="url(#g)"/>`;
+  <rect width="${W}" height="${H}" fill="#FFFFFF"/>`;
 
-  // 1. Logos (logo du restaurant dans un carre arrondi)
-  y = 64;
-  const L = 180, lx = W / 2 - 40 - L;
-  svg += `<clipPath id="lr"><rect x="${lx}" y="${y}" width="${L}" height="${L}" rx="38"/></clipPath>
-  <g filter="url(#sh)"><rect x="${lx}" y="${y}" width="${L}" height="${L}" rx="38" fill="#FFFFFF"/></g>
-  <image x="${lx}" y="${y}" width="${L}" height="${L}" href="${logoR}" clip-path="url(#lr)" preserveAspectRatio="xMidYMid meet"/>
-  <text x="${W / 2}" y="${y + L / 2 + 16}" text-anchor="middle" font-family="${FONT}" font-size="46" font-weight="300" fill="${MUTED}">x</text>
-  <image x="${W / 2 + 40}" y="${y}" width="${L}" height="${L}" href="${logoW}"/>`;
-  y += L + 14;
+  // 1. En-tete : cadre du logo du restaurant x logo WAYI
+  svg += `<g filter="url(#sh)"><rect x="168" y="30" width="352" height="180" rx="34" fill="#FFFFFF" stroke="${ORANGE}" stroke-width="6"/></g>
+  <image x="186" y="44" width="316" height="152" href="${logoR}" preserveAspectRatio="xMidYMid meet"/>
+  ${T(580, 148, 'x', 64, 800, INK)}
+  <image x="620" y="14" width="250" height="250" href="${logoW}"/>`;
 
-  // 2. Titre et sous-titre
-  for (const l of titleLines) { y += titleSize; svg += `<text x="${W / 2}" y="${y}" text-anchor="middle" font-family="${FONT}" font-size="${titleSize}" font-weight="800" fill="${INK}">${esc(l)}</text>`; y += 4; }
-  y += 66;
-  svg += `<text x="${W / 2}" y="${y}" text-anchor="middle" font-family="${FONT}" font-size="60" font-weight="800" fill="${ORANGE}">est sur WAYI</text>`;
-  y += 54;
-  svg += `<text x="${W / 2}" y="${y}" text-anchor="middle" font-family="${FONT}" font-size="30" font-weight="500" fill="${MUTED}">Commandez vos plats préférés, on vous les livre bien chauds</text>`;
-  y += 44;
+  // 2. Titre : nom du restaurant + « est sur WAYI »
+  const name = String(restaurant.name || '').trim();
+  let lines = wrap(name, 16, 2);
+  let size = 104;
+  if (lines.length === 1 && name.length > 13) size = Math.max(72, Math.floor(104 * 13 / name.length));
+  if (lines.length === 2) size = 62;
+  let y = 262 + size * 0.8;
+  for (const l of lines) { svg += T(W / 2, y, l, size, 900, INK, 'middle', 'letter-spacing="-2"'); y += size * 1.02; }
+  y += 92 - size * 1.02;
+  svg += `<text xml:space="preserve" x="${W / 2}" y="${y}" text-anchor="middle" font-family="${FONT}" font-size="100" font-weight="900" letter-spacing="-2"><tspan fill="${INK}">est sur </tspan><tspan fill="${ORANGE}">WAYI</tspan></text>`;
+  y += 56;
+  svg += T(W / 2, y, 'Commandez vos plats préférés, on vous les livre bien chauds', 31, 700, INK);
 
-  // 3. Plats (mise en page selon le nombre reel de plats avec photo, rien n'est invente)
+  // 3. Plats (1 a 4, mise en page adaptee, rien n'est invente)
+  const top = y + 26, bot = 872;
+  svg += `<rect x="14" y="${top}" width="${W - 28}" height="${bot - top}" rx="34" fill="#FFF8F2" stroke="${ORANGE}" stroke-width="5"/>`;
   const n = dishes.length;
-  const areaTop = y, areaBottom = 1352, areaH = areaBottom - areaTop;
   if (n > 0) {
-    const cols = n === 1 ? 1 : 2;
-    const rows = Math.ceil(n / cols);
-    const gap = 30, padX = 70;
-    const cardW = n === 1 ? 820 : (W - padX * 2 - gap) / 2;
-    const cardH = (areaH - gap * (rows - 1)) / rows;
-    const footH = 88;
-    const photoH = cardH - footH;
+    const inner = W - 28 - 32, gap = 22;
+    const cardW = Math.min(n === 1 ? 420 : 300, (inner - gap * (n - 1)) / n);
+    const rowW = n * cardW + (n - 1) * gap;
+    const x0 = (W - rowW) / 2;
+    const photoH = (bot - top) - 152;
     for (let i = 0; i < n; i++) {
       const d = dishes[i];
-      const r = Math.floor(i / cols), c = i % cols;
-      const rowCount = Math.min(cols, n - r * cols);
-      const rowW = rowCount * cardW + (rowCount - 1) * gap;
-      const x0 = (W - rowW) / 2 + c * (cardW + gap);
-      const y0 = areaTop + r * (cardH + gap);
-      const img = await fit(d._buf, Math.round(cardW), Math.round(photoH));
-      svg += `<g filter="url(#sh)"><rect x="${x0}" y="${y0}" width="${cardW}" height="${cardH}" rx="30" fill="#FFFFFF"/></g>
-      <clipPath id="c${i}"><path d="M${x0} ${y0 + photoH}V${y0 + 30}a30 30 0 0 1 30 -30H${x0 + cardW - 30}a30 30 0 0 1 30 30V${y0 + photoH}Z"/></clipPath>
-      <image x="${x0}" y="${y0}" width="${cardW}" height="${photoH}" preserveAspectRatio="xMidYMid slice" href="${img}" clip-path="url(#c${i})"/>`;
+      const x = x0 + i * (cardW + gap);
+      const py = top + 22;
+      const img = await fit(d._buf, Math.round(cardW * 2), Math.round(photoH * 2));
+      svg += `<clipPath id="c${i}"><rect x="${x}" y="${py}" width="${cardW}" height="${photoH}" rx="22"/></clipPath>
+      <image x="${x}" y="${py}" width="${cardW}" height="${photoH}" preserveAspectRatio="xMidYMid slice" href="${img}" clip-path="url(#c${i})"/>
+      <rect x="${x}" y="${py}" width="${cardW}" height="${photoH}" rx="22" fill="none" stroke="${ORANGE}" stroke-width="4"/>`;
+      const fsN = n >= 4 ? 23 : 26;
+      const nl = wrap(d.name, Math.floor(cardW / (fsN * 0.6)), 2);
+      const ny = py + photoH + (nl.length > 1 ? 30 : 42);
+      nl.forEach((l, k) => { svg += T(x + cardW / 2, ny + k * (fsN + 4), l, fsN, 700, INK); });
       const price = fcfa(d.price);
-      const fs1 = 28;
-      const maxChars = Math.floor((cardW - 56 - price.length * 19 - 24) / (fs1 * 0.56));
-      const nm = wrap(d.name, maxChars, 1)[0] || '';
-      svg += `<text x="${x0 + 26}" y="${y0 + photoH + 55}" font-family="${FONT}" font-size="${fs1}" font-weight="700" fill="${INK}">${esc(nm)}</text>
-      <text x="${x0 + cardW - 26}" y="${y0 + photoH + 55}" text-anchor="end" font-family="${FONT}" font-size="30" font-weight="800" fill="${ORANGE}">${esc(price)}</text>`;
+      const pw = Math.min(cardW - 10, Math.max(150, price.length * 21 + 40));
+      const pyy = py + photoH + 72;
+      svg += `<g filter="url(#sh)"><rect x="${x + cardW / 2 - pw / 2}" y="${pyy}" width="${pw}" height="58" rx="29" fill="url(#g)"/></g>
+      ${T(x + cardW / 2, pyy + 42, price, 34, 800, '#FFFFFF')}`;
     }
   } else {
-    svg += `<rect x="70" y="${areaTop}" width="${W - 140}" height="${areaH}" rx="30" fill="${SOFT}"/>
-    <text x="${W / 2}" y="${areaTop + areaH / 2}" text-anchor="middle" font-family="${FONT}" font-size="40" font-weight="700" fill="${INK}">Découvrez toute notre carte sur WAYI</text>`;
+    svg += T(W / 2, (top + bot) / 2 + 14, 'Découvrez toute notre carte sur WAYI', 44, 800, INK);
   }
 
   // 4. Bandeau des 3 etapes
-  const by = 1384, bh = 136;
-  svg += `<rect x="60" y="${by}" width="${W - 120}" height="${bh}" rx="34" fill="url(#g)"/>`;
-  const steps = ['Choisis ton plat', 'Paie par Mobile Money', 'Reçois-le chez toi'];
-  const colW = (W - 120) / 3;
-  steps.forEach((s, i) => {
-    const cx = 60 + colW * i + colW / 2;
-    svg += `<circle cx="${cx}" cy="${by + 42}" r="23" fill="#FFFFFF"/><text x="${cx}" y="${by + 52}" text-anchor="middle" font-family="${FONT}" font-size="26" font-weight="800" fill="${RED}">${i + 1}</text>
-    <text x="${cx}" y="${by + 106}" text-anchor="middle" font-family="${FONT}" font-size="27" font-weight="700" fill="#FFFFFF">${esc(s)}</text>`;
-  });
+  const by = 892, bh = 128, bx = 14, bw = W - 28;
+  svg += `<g filter="url(#sh)"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="50" fill="url(#g)"/></g>`;
+  const cols = [[bx, 320], [bx + 320, 450], [bx + 770, bw - 770]];
+  svg += `<rect x="${bx + 320}" y="${by + 22}" width="4" height="${bh - 44}" rx="2" fill="#FFFFFF" opacity="0.9"/><rect x="${bx + 770}" y="${by + 22}" width="4" height="${bh - 44}" rx="2" fill="#FFFFFF" opacity="0.9"/>`;
+  const step = ([cx0, cw], num, l1, l2, l3) => {
+    const c = cx0 + 62;
+    let out = `<circle cx="${c}" cy="${by + bh / 2}" r="33" fill="#FFFFFF"/>${T(c, by + bh / 2 + 15, num, 44, 900, ORANGE)}`;
+    const tx = cx0 + 108 + (cw - 108) / 2 - 4;
+    if (l3) out += T(tx, by + 42, l1, 29, 800, '#FFFFFF') + T(tx, by + 77, l2, 29, 800, '#FFFFFF') + T(tx, by + 106, l3, 20, 700, '#FFFFFF');
+    else out += T(tx, by + 58, l1, 31, 800, '#FFFFFF') + T(tx, by + 96, l2, 31, 800, '#FFFFFF');
+    return out;
+  };
+  svg += step(cols[0], '1', 'Choisis', 'ton plat') + step(cols[1], '2', 'Paie par', 'Mobile Money', 'et paiement à la livraison') + step(cols[2], '3', 'Reçois-le', 'chez toi');
 
-  // 5. Pied : QR code + coordonnees
-  const fy = 1548;
+  // 5. Pied : QR code avec le logo WAYI au centre + coordonnees
+  const fy = 1042;
   const qrInner = qr.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
   const qrView = (qr.match(/viewBox="([^"]+)"/) || [])[1] || '0 0 33 33';
-  svg += `<rect x="90" y="${fy}" width="170" height="170" rx="22" fill="#FFFFFF" stroke="${ORANGE}" stroke-width="5"/>
-  <svg x="105" y="${fy + 15}" width="140" height="140" viewBox="${qrView}">${qrInner}</svg>
-  <text x="300" y="${fy + 42}" font-family="${FONT}" font-size="30" font-weight="800" fill="${INK}">Scanne et commande</text>
-  <text x="300" y="${fy + 92}" font-family="${FONT}" font-size="44" font-weight="800" fill="${ORANGE}">www.wayibenin.com</text>
-  <text x="300" y="${fy + 134}" font-family="${FONT}" font-size="27" font-weight="600" fill="${INK}">WhatsApp : 01 96 02 30 78</text>
-  <text x="300" y="${fy + 168}" font-family="${FONT}" font-size="25" font-weight="500" fill="${MUTED}">Livraison à Cotonou et Abomey-Calavi</text>
-  <rect y="${H - 14}" width="${W}" height="14" fill="url(#g)"/>
+  svg += `<rect x="20" y="${fy}" width="332" height="346" rx="30" fill="${ORANGE}"/>
+  <rect x="28" y="${fy + 60}" width="316" height="278" rx="24" fill="#FFFFFF"/>
+  ${T(186, fy + 41, 'Scanne et commande', 25, 800, '#FFFFFF')}
+  <svg x="91" y="${fy + 98}" width="190" height="190" viewBox="${qrView}">${qrInner}</svg>
+  <rect x="160" y="${fy + 167}" width="52" height="52" rx="12" fill="#FFFFFF"/>
+  <image x="163" y="${fy + 170}" width="46" height="46" href="${logoQr}"/>
+  <rect x="382" y="${fy + 34}" width="6" height="292" rx="3" fill="${ORANGE}"/>
+  ${T(740, fy + 100, 'www.wayibenin.com', 50, 900, INK, 'middle', 'letter-spacing="-1"')}
+  ${T(740, fy + 186, 'WhatsApp : 01 96 02 30 78', 40, 800, INK)}
+  <rect x="416" y="${fy + 226}" width="654" height="76" rx="38" fill="#FDDCC0"/>
+  ${T(743, fy + 275, 'Livraison à Cotonou et Abomey-Calavi', 27, 700, INK)}
   </svg>`;
   return svg;
 }
@@ -202,9 +210,9 @@ async function generatePoster(restaurant, allDishes) {
   if (!restaurant?.logo) throw Object.assign(new Error('Logo du restaurant manquant'), { code: 'NO_LOGO' });
   const dishes = await pickDishes(allDishes, 4);
   const svg = await buildSvg(restaurant, dishes);
-  const png = await sharp(Buffer.from(svg), { density: 72 }).png({ compressionLevel: 9 }).toBuffer();
+  const png = await sharp(Buffer.from(svg), { density: 144 }).png({ compressionLevel: 9 }).toBuffer();
   const pdf = await new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 0, info: { Title: `${restaurant.name} x WAYI`, Author: 'WAYI BENIN' } });
+    const doc = new PDFDocument({ size: [595.28, 793.7], margin: 0, info: { Title: `${restaurant.name} x WAYI`, Author: 'WAYI BENIN' } });
     const chunks = [];
     doc.on('data', c => chunks.push(c)); doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject);
     doc.image(png, 0, 0, { width: doc.page.width, height: doc.page.height });
