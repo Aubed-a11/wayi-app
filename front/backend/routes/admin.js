@@ -509,7 +509,9 @@ const posterTimers = new Map();
 function posterOnDishPhoto(restaurantId, dishId) {
   const r = restaurants.find(x => x.id === restaurantId);
   if (!r || !r.approvedAt || !r.logo) return;
-  if (r.poster?.sentAt && ((r.poster.dishes || []).includes(dishId) || (r.poster.dishes || []).length >= 4)) return;
+  const nm = (id) => String(dishes.find(d => d.id === id)?.name || '').trim().toLowerCase();
+  const onPoster = (r.poster?.dishes || []).map(nm);
+  if (r.poster?.sentAt && (onPoster.includes(nm(dishId)) || onPoster.length >= 4)) return;
   clearTimeout(posterTimers.get(r.id));
   posterTimers.set(r.id, setTimeout(() => {
     posterTimers.delete(r.id);
