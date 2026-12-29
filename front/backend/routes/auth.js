@@ -49,7 +49,9 @@ router.post('/login-any', async (req, res) => {
     // E-mail sans tenir compte des majuscules (les telephones mettent souvent une majuscule au debut)
     const em = email.toLowerCase();
     const match = (a) => String(a.email || '').trim().toLowerCase() === em || (a.phone && a.phone === email);
-    const ok = async (a) => a?.password && bcrypt.compare(password, a.password).catch(() => false);
+    // Mot de passe colle depuis un message : espaces ou retour a la ligne autour ignores
+    const pw2 = String(password).trim();
+    const ok = async (a) => a?.password && ((await bcrypt.compare(String(password), a.password).catch(() => false)) || (pw2 !== String(password) && await bcrypt.compare(pw2, a.password).catch(() => false)));
     const strip = ({ password: _, inbox: _inbox, fcmTokens: _fcm, pendingEmail: _pe, ...rest }) => rest;
     const accounts = [];
 

@@ -31,7 +31,8 @@ router.post('/login', async (req, res) => {
     const em = String(email).trim().toLowerCase();
     const merchant = merchants.find(m => String(m.email || '').trim().toLowerCase() === em || m.phone === String(email).trim());
     if (!merchant) return res.status(401).json({ error: 'Identifiants incorrects' });
-    const valid = await bcrypt.compare(password, merchant.password).catch(() => false);
+    const valid = (await bcrypt.compare(String(password), merchant.password).catch(() => false))
+      || (String(password).trim() !== String(password) && await bcrypt.compare(String(password).trim(), merchant.password).catch(() => false));
     if (!valid) return res.status(401).json({ error: 'Identifiants incorrects' });
     const token = signToken({ id: merchant.id, role: 'merchant', email: merchant.email });
     const { password: _, inbox: _inbox, fcmTokens: _fcm, ...safe } = merchant;

@@ -36,7 +36,8 @@ router.post('/login', async (req, res) => {
     const driver = drivers.find(d => String(d.email || '').trim().toLowerCase() === em || d.phone === String(email).trim());
     if (!driver) return res.status(401).json({ error: 'Identifiants incorrects' });
 
-    const valid = await bcrypt.compare(password, driver.password).catch(() => false);
+    const valid = (await bcrypt.compare(String(password), driver.password).catch(() => false))
+      || (String(password).trim() !== String(password) && await bcrypt.compare(String(password).trim(), driver.password).catch(() => false));
     if (!valid) return res.status(401).json({ error: 'Identifiants incorrects' });
 
     const token = signToken({ id: driver.id, role: 'driver', email: driver.email });
