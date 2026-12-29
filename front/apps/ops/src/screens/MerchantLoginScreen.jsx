@@ -114,6 +114,54 @@ export default function MerchantLoginScreen() {
     );
   }
 
+  // ── Mot de passe oublie : code par e-mail puis nouveau mot de passe ──
+  if (mode === 'forgot' || mode === 'reset') {
+    const sendCode = async () => {
+      const e = email.trim().toLowerCase();
+      if (!e.includes('@')) { setError('Entre ton adresse e-mail'); return; }
+      setLoading(true); setError('');
+      try { await merchantAPI.forgotPassword(e); setMode('reset'); setCode(['', '', '', '', '', '']); }
+      catch (err) { setError(err.response?.data?.error || 'Envoi impossible, réessaie.'); }
+      setLoading(false);
+    };
+    const saveNew = async () => {
+      const c = code.join('');
+      if (c.length !== 6) { setError('Entre le code à 6 chiffres reçu par e-mail'); return; }
+      if (form.password.trim().length < 6) { setError('Le mot de passe doit faire au moins 6 caractères'); return; }
+      if (form.password.trim() !== form.confirmPassword.trim()) { setError('Les mots de passe ne correspondent pas'); return; }
+      setLoading(true); setError('');
+      try {
+        await merchantAPI.resetPassword(email.trim().toLowerCase(), c, form.password.trim());
+        await doLogin(email.trim().toLowerCase(), form.password.trim());
+      } catch (err) { setError(err.response?.data?.error || 'Changement impossible, réessaie.'); setLoading(false); }
+    };
+    return (
+      <AuthLayout title="Mot de passe oublié" subtitle={mode === 'forgot' ? 'Entre ton e-mail : on t\'envoie un code pour choisir un nouveau mot de passe.' : `Entre le code reçu à ${email.trim().toLowerCase()} (pense aux courriers indésirables), puis ton nouveau mot de passe.`}>
+        {mode === 'forgot' ? (
+          <form onSubmit={e => { e.preventDefault(); sendCode(); }} style={{ display: 'contents' }}>
+            <AuthField label="E-mail" icon={Mail} type="email" autoComplete="username" placeholder="restaurant@exemple.com" value={email} onChange={e => { setEmail(e.target.value); setError(''); }} />
+            <AuthError>{error}</AuthError>
+            <button className="au-btn" type="submit" disabled={loading}>{loading ? <Spinner size={20} color="#fff" /> : 'Recevoir le code'}</button>
+          </form>
+        ) : (
+          <form onSubmit={e => { e.preventDefault(); saveNew(); }} style={{ display: 'contents' }}>
+            <div className="au-code">
+              {code.map((c, i) => (
+                <input key={i} ref={el => codeInputs.current[i] = el} value={c} onChange={e => handleCodeChange(i, e.target.value)} onKeyDown={e => handleCodeKeyDown(i, e)} inputMode="numeric" maxLength={1} aria-label={`Chiffre ${i + 1}`} />
+              ))}
+            </div>
+            <AuthField label="Nouveau mot de passe" icon={Lock} type="password" autoComplete="new-password" placeholder="6 caractères minimum" value={form.password} onChange={e => set('password', e.target.value)} />
+            <AuthField label="Confirme le mot de passe" icon={Lock} type="password" autoComplete="new-password" placeholder="Le même mot de passe" value={form.confirmPassword} onChange={e => set('confirmPassword', e.target.value)} />
+            <AuthError>{error}</AuthError>
+            <button className="au-btn" type="submit" disabled={loading}>{loading ? <Spinner size={20} color="#fff" /> : 'Changer et me connecter'}</button>
+            <button type="button" className="au-link brand" onClick={sendCode}>Renvoyer le code</button>
+          </form>
+        )}
+        <button className="au-link" onClick={() => { setMode('login'); setError(''); }}>Retour à la connexion</button>
+      </AuthLayout>
+    );
+  }
+
   // ── Connexion ou inscription ────────────────────────────────
   return (
     <AuthLayout
@@ -132,11 +180,12 @@ export default function MerchantLoginScreen() {
       </div>
 
       {mode === 'login' ? (
-        <form onSubmit={e => { e.preventDefault(); if (!email || !password) { setError('E-mail et mot de passe requis'); return; } doLogin(email.trim(), password); }} style={{ display: 'contents' }}>
+        <form onSubmit={e => { e.preventDefault(); if (!email || !password) { setError('E-mail et mot de passe requis'); return; } doLogin(email.trim().toLowerCase(), password.trim()); }} style={{ display: 'contents' }}>
           <AuthField label="E-mail" icon={Mail} type="email" autoComplete="username" placeholder="restaurant@exemple.com" value={email} onChange={e => { setEmail(e.target.value); setError(''); }} />
           <AuthField label="Mot de passe" icon={Lock} type="password" autoComplete="current-password" placeholder="Ton mot de passe" value={password} onChange={e => { setPassword(e.target.value); setError(''); }} />
           <AuthError>{error}</AuthError>
           <button className="au-btn" type="submit" disabled={loading}>{loading ? <Spinner size={20} color="#fff" /> : 'Se connecter'}</button>
+          <button type="button" className="au-link brand" onClick={() => { setMode('forgot'); setError(''); }}>Mot de passe oublié ?</button>
         </form>
       ) : (
         <form onSubmit={e => { e.preventDefault(); submitRegister(); }} style={{ display: 'contents' }}>
