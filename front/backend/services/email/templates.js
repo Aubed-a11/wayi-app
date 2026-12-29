@@ -267,4 +267,29 @@ const welcomeClient = ({ name, existing = false }) => {
   });
 };
 
-module.exports = { welcomeClient, layout, wrap, title, p, small, codeBox, infoBox, button, verificationCode, passwordReset, welcomeAccount, orderConfirmed, orderDelivered, orderCancelled, weeklyMenu, channelInvite, sundayFeast, SITE };
+// Affiche du restaurant partenaire : bienvenue + affiche jointe (PNG et PDF)
+const restaurantPoster = ({ name, restaurant, png, pdf }) => layout({
+  preheader: `Votre affiche ${restaurant} x WAYI est prête à partager`,
+  body: title(`Bienvenue sur WAYI, ${esc(restaurant)} !`)
+    + hello(name)
+    + p(`Votre restaurant est maintenant en ligne sur WAYI. Merci pour votre confiance, nous sommes ravis de vous compter parmi nos partenaires.`)
+    + p(`Voici votre <b>affiche personnalisée</b>, avec votre logo et vos plats : elle est jointe à ce message (en image et en PDF). Partagez-la à vos clients, en statut WhatsApp, sur vos réseaux, ou imprimez-la et collez-la dans votre restaurant. Vos clients, même à distance, scannent le QR code et commandent vos plats sur WAYI : nous les livrons bien chauds.`)
+    + (png ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;"><tr><td align="center"><img src="${png}" width="420" alt="Affiche ${esc(restaurant)} x WAYI" style="display:block;width:100%;max-width:420px;height:auto;border:0;border-radius:16px;box-shadow:0 8px 24px rgba(21,24,31,.12);"></td></tr></table>` : '')
+    + infoBox([['Votre espace restaurant', 'admin.wayibenin.com'], ['Notifications', 'Activer puis Autoriser'], ['Disponibilité', 'Ouvert / Fermé']])
+    + p(`Pensez à activer les notifications dans votre espace pour recevoir les commandes en temps réel, et à passer votre restaurant sur <b>Ouvert</b> quand vous êtes disponible, <b>Fermé</b> sinon.`)
+    + button('Ouvrir mon espace restaurant', 'https://admin.wayibenin.com')
+    + (pdf ? small(`Version à imprimer : <a href="${pdf}" style="color:${BRAND};">télécharger l'affiche en PDF</a>.`) : '')
+    + small("Une question ? Répondez simplement à cet e-mail ou écrivez-nous sur WhatsApp au 01 96 02 30 78."),
+});
+
+// Logo manquant : l'affiche ne peut pas etre generee sans lui
+const restaurantLogoNeeded = ({ name, restaurant }) => layout({
+  preheader: 'Il nous manque votre logo pour créer votre affiche WAYI',
+  body: title('Il nous manque votre logo')
+    + hello(name)
+    + p(`Nous préparons l'affiche WAYI de <b>${esc(restaurant)}</b>, à partager avec vos clients. Pour la créer, nous avons besoin du <b>logo de votre restaurant</b>.`)
+    + p(`Ajoutez-le depuis votre espace restaurant (admin.wayibenin.com, rubrique de votre restaurant), ou envoyez-le-nous en image sur WhatsApp au 01 96 02 30 78, en la meilleure qualité possible. Votre affiche vous sera envoyée dès réception.`)
+    + button('Ajouter mon logo', 'https://admin.wayibenin.com'),
+});
+
+module.exports = { restaurantPoster, restaurantLogoNeeded, welcomeClient, layout, wrap, title, p, small, codeBox, infoBox, button, verificationCode, passwordReset, welcomeAccount, orderConfirmed, orderDelivered, orderCancelled, weeklyMenu, channelInvite, sundayFeast, SITE };
