@@ -32,7 +32,7 @@ export function AuthField({ label, icon: Icon, type = 'text', hint, ...props }) 
       <span className="au-label">{label}</span>
       <span className="au-input">
         {Icon && <Icon size={18} aria-hidden="true" />}
-        <input type={isPw && show ? 'text' : type} {...props} />
+        <input type={isPw && show ? 'text' : type} {...((isPw || type === 'email') ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})} {...props} />
         {isPw && (
           <button type="button" className="au-eye" onClick={() => setShow(s => !s)} aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>
             {show ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
