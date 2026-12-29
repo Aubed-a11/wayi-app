@@ -104,7 +104,7 @@ async function pickDishes(dishes, max = 4) {
 async function buildSvg(restaurant, dishes) {
   const wayiBuf = fs.readFileSync(path.join(__dirname, '..', 'assets', 'wayi-logo.png'));
   const [logoR, logoW, logoQr, qr] = await Promise.all([
-    loadImage(restaurant.logo).then(b => fit(b, 420, 200, { contain: true })),
+    loadImage(restaurant.logo).then(async b => fit(b ? await sharp(b).trim({ threshold: 18 }).toBuffer().catch(() => b) : b, 632, 304, { contain: true })),
     fit(wayiBuf, 280, 280, { contain: true }),
     fit(wayiBuf, 90, 90, { contain: true }),
     QRCode.toString(SITE, { type: 'svg', margin: 0, errorCorrectionLevel: 'H', color: { dark: '#2B1A12', light: '#FFFFFF' } }),
@@ -144,7 +144,23 @@ async function buildSvg(restaurant, dishes) {
   const top = y + 26, bot = 872;
   svg += `<rect x="14" y="${top}" width="${W - 28}" height="${bot - top}" rx="34" fill="#FFF8F2" stroke="${ORANGE}" stroke-width="5"/>`;
   const n = dishes.length;
-  if (n > 0) {
+  if (n === 1) {
+    // Un seul plat : photo carree a gauche, nom et prix a droite (pas de bandeau ecrase)
+    const d = dishes[0];
+    const side = Math.round((bot - top) - 44);
+    const x = 120, py = top + 22;
+    const img = await fit(d._buf, side * 2, side * 2);
+    svg += `<clipPath id="c0"><rect x="${x}" y="${py}" width="${side}" height="${side}" rx="26"/></clipPath>
+    <image x="${x}" y="${py}" width="${side}" height="${side}" preserveAspectRatio="xMidYMid slice" href="${img}" clip-path="url(#c0)"/>
+    <rect x="${x}" y="${py}" width="${side}" height="${side}" rx="26" fill="none" stroke="${ORANGE}" stroke-width="5"/>`;
+    const tx = x + side + 60, tw = W - 60 - tx;
+    const nl = wrap(d.name, Math.floor(tw / (40 * 0.58)), 3);
+    let ty = py + side / 2 - (nl.length * 48) / 2 - 10;
+    nl.forEach(l => { ty += 48; svg += T(tx, ty, l, 40, 800, INK, 'start'); });
+    const price = fcfa(d.price), pw = price.length * 26 + 56;
+    svg += `<g filter="url(#sh)"><rect x="${tx}" y="${ty + 26}" width="${pw}" height="70" rx="35" fill="url(#g)"/></g>
+    ${T(tx + pw / 2, ty + 75, price, 42, 800, '#FFFFFF')}`;
+  } else if (n > 0) {
     const inner = W - 28 - 32, gap = 22;
     const cardW = Math.min(n === 1 ? 420 : 300, (inner - gap * (n - 1)) / n);
     const rowW = n * cardW + (n - 1) * gap;
