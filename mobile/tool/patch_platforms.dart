@@ -111,6 +111,30 @@ void _android() {
     g.writeAsStringSync(t);
   }
 
+  // Firebase Cloud Messaging : seulement si android/app/google-services.json
+  // est present (ecrit par GitHub depuis le secret GOOGLE_SERVICES_JSON).
+  if (File('android/app/google-services.json').existsSync()) {
+    final st = File('android/settings.gradle.kts');
+    if (st.existsSync()) {
+      var t = st.readAsStringSync();
+      if (!t.contains('com.google.gms.google-services')) {
+        t = t.replaceFirstMapped(RegExp(r'(plugins \{\s*\n)'), (m) => '${m.group(1)}    id("com.google.gms.google-services") version "4.4.2" apply false\n');
+        st.writeAsStringSync(t);
+      }
+    }
+    final ag = File('android/app/build.gradle.kts');
+    if (ag.existsSync()) {
+      var t = ag.readAsStringSync();
+      if (!t.contains('com.google.gms.google-services')) {
+        t = t.replaceFirstMapped(RegExp(r'(plugins \{\s*\n)'), (m) => '${m.group(1)}    id("com.google.gms.google-services")\n');
+        ag.writeAsStringSync(t);
+      }
+    }
+    stdout.writeln('Android : Firebase Cloud Messaging active');
+  } else {
+    stdout.writeln('Android : pas de google-services.json, notifications par la boite interne seulement');
+  }
+
   // Icone : reprise des icones WAYI deja generees
   const dens = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'];
   for (final d in dens) {
