@@ -168,14 +168,14 @@ function getSmtpTransporter() {
   return smtpTransporter;
 }
 
-async function sendEmail({ to, subject, html }) {
+async function sendEmail({ to, subject, html, attachments }) {
   // Tous les e-mails portent la mise en page WAYI (logo, couleurs)
   html = require('../email/templates').wrap(html, subject);
   // 1. SMTP (compte e-mail classique) — prioritaire si configuré
   if (SMTP_HOST && SMTP_USER && SMTP_PASS) {
     try {
       const transporter = getSmtpTransporter();
-      const info = await transporter.sendMail({ from: EMAIL_FROM, replyTo: EMAIL_REPLY_TO, to, subject, html });
+      const info = await transporter.sendMail({ from: EMAIL_FROM, replyTo: EMAIL_REPLY_TO, to, subject, html, ...(attachments?.length ? { attachments } : {}) });
       return { success: true, provider: 'smtp', messageId: info.messageId, to };
     } catch (err) {
       console.error('[SMTP] Error:', err.message);
@@ -188,7 +188,7 @@ async function sendEmail({ to, subject, html }) {
     try {
       const { data } = await axios.post(
         'https://api.resend.com/emails',
-        { from: EMAIL_FROM, reply_to: EMAIL_REPLY_TO, to, subject, html },
+        { from: EMAIL_FROM, reply_to: EMAIL_REPLY_TO, to, subject, html, ...(attachments?.length ? { attachments: attachments.map(a => ({ filename: a.filename, content: Buffer.from(a.content).toString('base64') })) } : {}) },
         { headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' } }
       );
       return { success: true, provider: 'resend', messageId: data.id, to };
