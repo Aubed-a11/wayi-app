@@ -630,6 +630,17 @@ router.delete('/clients/:id', auth, adminAuth, async (req, res) => {
   res.json({ message: 'Compte client supprimé', id: removed.id, email: removed.email });
 });
 
+// DELETE /api/admin/drivers/:id — supprime un compte livreur sans course en cours
+router.delete('/drivers/:id', auth, adminAuth, async (req, res) => {
+  const idx = drivers.findIndex(d => d.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Livreur introuvable' });
+  const busy = orders.some(o => o.driverId === drivers[idx].id && !['delivered', 'cancelled', 'refused'].includes(o.status));
+  if (busy) return res.status(409).json({ error: 'Ce livreur a une course en cours : suppression refusée.' });
+  const [removed] = drivers.splice(idx, 1);
+  try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') await persistToDatabase(); } catch (_) {}
+  res.json({ message: 'Compte livreur supprimé', id: removed.id, email: removed.email });
+});
+
 // GET /api/admin/drivers — supervision des livreurs
 router.get('/drivers', auth, adminAuth, (req, res) => {
   const safe = drivers.map(({ password, fcmTokens, ...d }) => d);
