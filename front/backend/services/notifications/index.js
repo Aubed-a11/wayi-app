@@ -228,7 +228,7 @@ async function sendPushNotification({ token, title, body, data = {}, imageUrl })
       token,
       notification: imageUrl ? { title, body, imageUrl } : { title, body },
       data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)])),
-      android: { priority: 'high', notification: { sound: 'default' } },
+      android: { priority: 'high', notification: { sound: 'default', channelId: 'wayi_alertes' } },
       apns: { payload: { aps: { sound: 'default', badge: 1 } } },
     };
 
