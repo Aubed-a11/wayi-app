@@ -32,7 +32,8 @@ router.post('/login', async (req, res) => {
     const { email, password } = req.body;
     if (!email || !password) return res.status(400).json({ error: 'E-mail et mot de passe requis' });
 
-    const driver = drivers.find(d => d.email === email || d.phone === email);
+    const em = String(email).trim().toLowerCase();
+    const driver = drivers.find(d => String(d.email || '').trim().toLowerCase() === em || d.phone === String(email).trim());
     if (!driver) return res.status(401).json({ error: 'Identifiants incorrects' });
 
     const valid = await bcrypt.compare(password, driver.password).catch(() => false);

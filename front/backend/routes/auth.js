@@ -46,7 +46,9 @@ router.post('/login-any', async (req, res) => {
     const email = String(req.body.email || '').trim();
     const { password } = req.body;
     if (!email || !password) return res.status(400).json({ error: 'E-mail et mot de passe requis' });
-    const match = (a) => a.email === email || (a.phone && a.phone === email);
+    // E-mail sans tenir compte des majuscules (les telephones mettent souvent une majuscule au debut)
+    const em = email.toLowerCase();
+    const match = (a) => String(a.email || '').trim().toLowerCase() === em || (a.phone && a.phone === email);
     const ok = async (a) => a?.password && bcrypt.compare(password, a.password).catch(() => false);
     const strip = ({ password: _, inbox: _inbox, fcmTokens: _fcm, pendingEmail: _pe, ...rest }) => rest;
     const accounts = [];

@@ -28,7 +28,8 @@ router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) return res.status(400).json({ error: 'E-mail et mot de passe requis' });
-    const merchant = merchants.find(m => m.email === email || m.phone === email);
+    const em = String(email).trim().toLowerCase();
+    const merchant = merchants.find(m => String(m.email || '').trim().toLowerCase() === em || m.phone === String(email).trim());
     if (!merchant) return res.status(401).json({ error: 'Identifiants incorrects' });
     const valid = await bcrypt.compare(password, merchant.password).catch(() => false);
     if (!valid) return res.status(401).json({ error: 'Identifiants incorrects' });
