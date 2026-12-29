@@ -36,7 +36,7 @@ const HELP = {
   EMAIL_FROM: 'ex : WAYI <ton-adresse@gmail.com>',
   ANTHROPIC_MODEL: 'claude-sonnet-5-5 conseillé',
   WHATSAPP_VERIFY_TOKEN: 'mot de ton choix, à recopier dans Meta pour le webhook',
-  FIREBASE_PRIVATE_KEY: 'coller la clé sur une ligne, avec les \\n',
+  FIREBASE_PRIVATE_KEY: 'dans le fichier JSON de Firebase, copier la valeur de private_key entre les guillemets (une seule ligne, avec les \\n)',
 };
 
 function readEnv() {
