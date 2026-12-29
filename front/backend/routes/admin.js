@@ -461,7 +461,7 @@ router.post('/clients', auth, adminAuth, async (req, res) => {
   const emailResult = await sendEmail({
     to: email,
     subject: 'Bienvenue chez WAYI, ton compte client',
-    html: mails.welcomeAccount({ name, role: 'client', email, password: tempPassword, url: 'https://www.wayibenin.com', extra: 'Connecte-toi, choisis tes plats et on te les livre. Pour choisir ton propre mot de passe, utilise « Mot de passe oublié » sur la page de connexion.' }),
+    html: mails.welcomeAccount({ name, role: 'client', email, password: tempPassword, url: 'https://www.wayibenin.com', extra: 'Connecte-toi, puis touche « Activer » sur le message des notifications et réponds « Autoriser » : tu seras prévenu à chaque étape de ta commande et de nos nouveautés. Pour choisir ton propre mot de passe, utilise « Mot de passe oublié » sur la page de connexion.' }),
   }).catch(() => null);
   const emailFailed = !emailResult?.success;
   res.status(201).json({

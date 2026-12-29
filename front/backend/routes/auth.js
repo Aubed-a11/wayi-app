@@ -165,6 +165,9 @@ router.post('/register/verify', async (req, res) => {
       }).catch(() => {});
     }
 
+    // Bienvenue : accroche + rappel d'activer les notifications
+    sendEmail({ to: newUser.email, subject: 'Bienvenue sur WAYI : active tes notifications', html: mails.welcomeClient({ name: newUser.name }) }).catch(() => {});
+
     const token = signToken({ id: newUser.id, email: newUser.email });
     const { password: _, inbox: _inbox, fcmTokens: _fcm, ...safeUser } = newUser;
     res.status(201).json({ token, user: safeUser, message: 'Compte créé et e-mail vérifié' });
@@ -329,6 +332,7 @@ router.post('/social', async (req, res) => {
         createdAt: new Date().toISOString(),
       };
       users.push(user);
+      sendEmail({ to: user.email, subject: 'Bienvenue sur WAYI : active tes notifications', html: mails.welcomeClient({ name: user.name }) }).catch(() => {});
     }
 
     const token = signToken({ id: user.id, phone: user.phone });
