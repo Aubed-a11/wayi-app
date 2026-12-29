@@ -203,6 +203,7 @@ router.post('/dishes/photo', auth, adminAuth, (req, res) => {
 router.put('/dishes/:id', auth, adminAuth, (req, res) => {
   const dish = updateDish(req.params.id, req.body);
   if (!dish) return res.status(404).json({ error: 'Plat introuvable' });
+  if (req.body?.image) posterOnDishPhoto(dish.restaurantId, dish.id);
   res.json({ dish: enrichDish(dish), message: 'Plat mis à jour' });
 });
 
@@ -449,7 +450,7 @@ router.post('/clients/channel-mail', auth, adminAuth, async (req, res) => {
 // Valide le restaurant (evenement restaurant.approved) : genere son affiche WAYI
 // (template + logo, nom, plats actifs avec photos et prix), l'enregistre dans sa fiche
 // et l'envoie par e-mail au restaurant, une seule fois (force: true pour renvoyer).
-async function approveRestaurant(r, { force = false, to: toIn = '' } = {}) {
+async function approveRestaurant(r, { force = false, to: toIn = '', update = false } = {}) {
   const m = merchants.find(x => x.restaurantId === r.id);
   const to = String(toIn || m?.email || '').trim();
   const persist = () => { try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') persistToDatabase(); } catch (_) {} };
@@ -487,7 +488,7 @@ async function approveRestaurant(r, { force = false, to: toIn = '' } = {}) {
   if (to) {
     const safe = String(r.name || 'restaurant').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'restaurant';
     const e = await sendEmail({
-      to, subject: `Bienvenue sur WAYI : votre affiche ${r.name} est prête`,
+      to, subject: update ? `Votre affiche ${r.name} x WAYI est mise à jour` : `Bienvenue sur WAYI : votre affiche ${r.name} est prête`,
       html: mails.restaurantPoster({ name: m?.name || '', restaurant: r.name, png: r.poster.png, pdf: r.poster.pdf }),
       attachments: [
         { filename: `Affiche-${safe}-WAYI.png`, content: out.png, contentType: 'image/png' },
@@ -499,6 +500,22 @@ async function approveRestaurant(r, { force = false, to: toIn = '' } = {}) {
   }
   persist();
   return { status: 200, body: { poster: r.poster, sent, dishesUsed: out.dishes.length, message: sent ? `Affiche envoyée à ${to}` : "Affiche générée (pas d'e-mail envoyé)" } };
+}
+
+// Nouvelle photo de plat sur un restaurant valide : l'affiche est (re)generee et envoyee,
+// seulement si ce plat n'y figure pas encore et qu'il reste de la place (4 plats maximum).
+// Regroupe les ajouts faits a la suite (2 minutes) : un seul e-mail.
+const posterTimers = new Map();
+function posterOnDishPhoto(restaurantId, dishId) {
+  const r = restaurants.find(x => x.id === restaurantId);
+  if (!r || !r.approvedAt || !r.logo) return;
+  if (r.poster?.sentAt && ((r.poster.dishes || []).includes(dishId) || (r.poster.dishes || []).length >= 4)) return;
+  clearTimeout(posterTimers.get(r.id));
+  posterTimers.set(r.id, setTimeout(() => {
+    posterTimers.delete(r.id);
+    const sent = !!r.poster?.sentAt;
+    approveRestaurant(r, { force: sent, update: sent }).catch(() => {});
+  }, 2 * 60 * 1000));
 }
 
 router.post('/restaurants/:id/approve', auth, adminAuth, async (req, res) => {
@@ -834,3 +851,4 @@ router.post('/telemarketing/calls', auth, adminAuth, (req, res) => {
 
 module.exports = router;
 module.exports.approveRestaurant = approveRestaurant;
+module.exports.posterOnDishPhoto = posterOnDishPhoto;

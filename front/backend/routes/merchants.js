@@ -407,6 +407,7 @@ router.post('/dishes', auth, merchantAuth, (req, res) => {
   }
 
   const dish = addDish({ ...req.body, restaurantId: req.restaurant.id });
+  if (dish.image) { try { require('./admin').posterOnDishPhoto(dish.restaurantId, dish.id); } catch (_) {} }
   res.status(201).json({ dish: enrichDish(dish), message: 'Plat ajouté à ton menu' });
 });
 
@@ -416,6 +417,7 @@ router.put('/dishes/:id', auth, merchantAuth, (req, res) => {
   if (!existing || existing.restaurantId !== req.restaurant.id) return res.status(404).json({ error: 'Plat introuvable' });
   const { restaurantId, ...patch } = req.body; // le restaurant ne peut pas déplacer un plat vers un autre restaurant
   const dish = updateDish(req.params.id, patch);
+  if (patch.image) { try { require('./admin').posterOnDishPhoto(dish.restaurantId, dish.id); } catch (_) {} }
   res.json({ dish: enrichDish(dish), message: 'Plat mis à jour' });
 });
 
