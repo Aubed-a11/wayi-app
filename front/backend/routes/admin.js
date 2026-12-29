@@ -438,6 +438,24 @@ router.post('/clients/channel-mail', auth, adminAuth, async (req, res) => {
   res.json({ total: list.length, sent: results.filter(r => r.ok).length });
 });
 
+// POST /api/admin/clients/push-mail { clientIds?: [...], all?: true, testEmail? } : rappelle aux clients d'activer leurs notifications
+router.post('/clients/push-mail', auth, adminAuth, async (req, res) => {
+  const subject = 'Active tes notifications WAYI pour ne rien rater';
+  if (req.body?.testEmail) {
+    const r = await sendEmail({ to: String(req.body.testEmail), subject, html: mails.welcomeClient({ name: 'Hortice', existing: true }) });
+    return res.json({ total: 1, sent: r?.success ? 1 : 0 });
+  }
+  let list = Array.isArray(req.body?.clientIds) ? users.filter(u => req.body.clientIds.map(String).includes(u.id)) : (req.body?.all ? users.slice() : []);
+  list = list.filter(u => u?.email && !/@wayibenin\.com$/i.test(u.email));
+  if (!list.length || list.length > 500) return res.status(400).json({ error: 'Aucun client à contacter' });
+  const results = [];
+  for (const u of list) {
+    const r = await sendEmail({ to: u.email, subject, html: mails.welcomeClient({ name: u.name, existing: true }) });
+    results.push({ id: u.id, ok: !!r?.success });
+  }
+  res.json({ total: list.length, sent: results.filter(r => r.ok).length });
+});
+
 // POST /api/admin/clients — l'équipe crée un compte client pour quelqu'un.
 // Mot de passe temporaire généré ici et envoyé par e-mail au client.
 router.post('/clients', auth, adminAuth, async (req, res) => {
