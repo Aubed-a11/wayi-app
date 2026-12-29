@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'fcm.dart';
 
 /// Notifications WAYI sans service exterieur : le serveur range chaque alerte
 /// dans la boite du compte (sa propre base de donnees), l'appli la consulte
@@ -40,10 +41,19 @@ class Push {
         final payload = launch?.notificationResponse?.payload;
         Future.delayed(const Duration(seconds: 2), () => _openPayload(payload));
       }
+      // Canal utilise aussi par les notifications Firebase (appli fermee)
+      await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(const AndroidNotificationChannel(
+            'wayi_alertes',
+            'Alertes WAYI',
+            description: 'Nouvelles commandes, courses et suivi de commande',
+            importance: Importance.max,
+          ));
       _ready = true;
     } catch (_) {
       _ready = false;
     }
+    await Fcm.init();
+    Fcm.onOpen = (type, orderId) => onOpen?.call(type, orderId);
   }
 
   static void _openPayload(String? payload) {
@@ -60,6 +70,7 @@ class Push {
       await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
       await _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(alert: true, badge: true, sound: true);
     } catch (_) {}
+    await Fcm.register();
     final p = await SharedPreferences.getInstance();
     _since = p.getInt(_kSince) ?? DateTime.now().millisecondsSinceEpoch;
     await p.setInt(_kSince, _since);
@@ -70,6 +81,7 @@ class Push {
 
   /// A la deconnexion : plus d'alertes pour ce compte sur ce telephone
   static Future<void> unregister() async {
+    await Fcm.unregister();
     _timer?.cancel();
     _timer = null;
     final p = await SharedPreferences.getInstance();
@@ -112,6 +124,8 @@ class Push {
       messengerKey.currentState?.showSnackBar(SnackBar(content: Text('$title\n$body'.trim()), duration: const Duration(seconds: 6)));
     }
     if (!_ready) return;
+    // Appli en arriere-plan avec Firebase actif : le systeme affiche deja l'alerte
+    if (!inApp && Fcm.active) return;
     try {
       await _plugin.show(
         (n['id'] ?? title).hashCode & 0x7fffffff,
