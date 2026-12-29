@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, BellOff, CheckCircle2 } from 'lucide-react';
+import { BellRing, BellOff, CheckCircle2 } from 'lucide-react';
 import { enableWebPush, notifPermission, testWebPush, webPushSupported } from '../lib/webpush';
 import { isNative } from '../lib/native';
 
@@ -17,8 +17,10 @@ export default function NotifCard({ token }) {
   }, [token]);
 
   if (isNative || !token) return null;
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
   const activate = async () => {
+    if (!webPushSupported()) { setMsg(ios ? "Sur iPhone, Apple n'autorise les notifications que pour WAYI posé sur l'écran d'accueil : touche Partager puis « Sur l'écran d'accueil », ouvre WAYI depuis l'icône et touche Activer." : 'Ce navigateur ne gère pas les notifications. Ouvre www.wayibenin.com dans Chrome puis touche Activer.'); return; }
     setBusy(true); setMsg('');
     try {
       const r = await enableWebPush(token, { ask: true });
@@ -35,15 +37,9 @@ export default function NotifCard({ token }) {
     setBusy(false);
   };
 
-  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
   let Icon = BellRing, title = 'Active les notifications', text = 'Sois prévenu à chaque étape de ta commande et de nos nouveautés, même téléphone verrouillé.', action = null;
 
-  if (!webPushSupported()) {
-    if (!ios) return null;
-    Icon = Bell;
-    title = 'Notifications sur iPhone';
-    text = 'Dans Safari, touche Partager puis « Sur l\'écran d\'accueil ». Ouvre WAYI depuis la nouvelle icône : le bouton Activer apparaîtra ici.';
-  } else if (state === 'on' || state === 'granted') {
+  if (state === 'on' || state === 'granted') {
     Icon = CheckCircle2;
     title = 'Notifications activées';
     text = 'Ce téléphone sonne à chaque étape de ta commande.';
@@ -54,6 +50,7 @@ export default function NotifCard({ token }) {
     text = ios
       ? 'Réglages de l\'iPhone > Notifications > WAYI : active « Autoriser les notifications ».'
       : 'Touche l\'icône à gauche de l\'adresse du site > Autorisations > Notifications : Autoriser.';
+    action = <button onClick={activate} disabled={busy} style={btn}>{busy ? '...' : 'Activer'}</button>;
   } else {
     action = <button onClick={activate} disabled={busy} style={btn}>{busy ? '...' : 'Activer'}</button>;
   }
