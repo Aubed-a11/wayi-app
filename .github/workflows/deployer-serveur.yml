@@ -13,6 +13,8 @@
 #   FEDAPAY_SECRET_KEY (sk_live_... ou sk_sandbox_...), FEDAPAY_PUBLIC_KEY, FEDAPAY_SANDBOX (false = argent reel)
 #   E-mails (codes d'inscription, mot de passe oublie...), facultatifs, copies dans le .env du serveur :
 #   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS de la boite contact@wayibenin.com, EMAIL_FROM
+#   Notifications appli fermee (Firebase), facultatif : FIREBASE_SERVICE_ACCOUNT = tout le contenu
+#   du fichier JSON de cle privee (Firebase > Parametres > Comptes de service > Generer une cle)
 name: Deployer le serveur WAYI
 
 on:
@@ -45,6 +47,7 @@ jobs:
       SMTP_USER: ${{ secrets.SMTP_USER }}
       SMTP_PASS: ${{ secrets.SMTP_PASS }}
       EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
     steps:
       - uses: actions/checkout@v4
       - name: Secret VPS_PASSWORD present ?
@@ -74,6 +77,18 @@ jobs:
             if [ -n "$v" ]; then printf '%s=%s\n' "$k" "$v" >> reglages.env; fi
             if [ "$k" = FEDAPAY_SECRET_KEY ]; then echo "Diagnostic FedaPay : debut=[${v:0:3}] longueur=${#v}"; fi
           done
+          # Firebase : le fichier JSON du compte de service est decoupe en 3 reglages (cle jamais affichee)
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            if printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | jq -e '.private_key and .client_email and .project_id' > /dev/null 2>&1; then
+              printf 'FIREBASE_PROJECT_ID=%s\n' "$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | jq -r .project_id)" >> reglages.env
+              printf 'FIREBASE_CLIENT_EMAIL=%s\n' "$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | jq -r .client_email)" >> reglages.env
+              # Retours a la ligne de la cle gardes sous la forme \n (une seule ligne dans le .env)
+              printf 'FIREBASE_PRIVATE_KEY=%s\n' "$(printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | jq -r .private_key | awk 'BEGIN{ORS="\\n"} {print}')" >> reglages.env
+              echo "Firebase : compte de service fourni"
+            else
+              echo "Firebase : le secret FIREBASE_SERVICE_ACCOUNT n'est pas un fichier JSON de compte de service valide"
+            fi
+          fi
           if [ -s reglages.env ]; then echo "Reglages fournis : $(cut -d= -f1 reglages.env | tr '\n' ' ')"; fi
           REGLAGES=$(base64 -w0 reglages.env)
           sshpass -e ssh -o StrictHostKeyChecking=accept-new root@$HOST bash -s -- "k$CLAUDE_KEY" "r$REGLAGES" <<'SCRIPT'
