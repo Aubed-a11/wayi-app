@@ -242,16 +242,18 @@ const wrap = (html, subject = '') => (/data-wayi-mail/.test(html || '') ? html
   : layout({ preheader: subject, body: (subject ? title(esc(subject)) : '') + `<div style="${FONT}font-size:15px;line-height:1.6;color:#374151;">${html || ''}</div>` }));
 
 // Bienvenue client : accroche + rappel d'activer les notifications
-const welcomeClient = ({ name }) => {
+const welcomeClient = ({ name, existing = false }) => {
   const step = (n, t, d) => `<tr><td valign="top" style="padding:0 12px 14px 0;width:34px;">
       <div style="${FONT}width:30px;height:30px;line-height:30px;border-radius:50%;background:${BRAND};color:#fff;font-weight:800;font-size:14px;text-align:center;">${n}</div></td>
     <td style="${FONT}padding:0 0 14px;font-size:14.5px;line-height:1.55;color:#374151;"><b style="color:${INK};">${t}</b><br>${d}</td></tr>`;
   return layout({
-    preheader: 'Bienvenue sur WAYI : active tes notifications pour ne rien rater.',
-    body: title('Bienvenue sur WAYI, la table est mise !')
+    preheader: existing ? 'Active tes notifications WAYI : 30 secondes pour ne plus rien rater.' : 'Bienvenue sur WAYI : active tes notifications pour ne rien rater.',
+    body: title(existing ? 'Ne rate plus rien de WAYI' : 'Bienvenue sur WAYI, la table est mise !')
       + hello(name)
-      + p("Ton compte est prêt. Désormais, les bons plats de Cotonou et d'Abomey-Calavi viennent à toi : tu choisis, tu commandes, et ton repas arrive <b>bien chaud</b>, directement à ta porte.")
-      + p('Pour profiter pleinement de WAYI, il te reste une seule petite chose à faire : <b>activer tes notifications</b>. Tu seras prévenu à chaque étape de ta commande (acceptée, en préparation, livreur en route, arrivé), et tu recevras en premier nos nouveaux plats, nos offres et les nouvelles fonctionnalités.')
+      + p(existing
+        ? "Merci de faire partie de WAYI ! Les bons plats de Cotonou et d'Abomey-Calavi t'attendent toujours, livrés <b>bien chauds</b> à ta porte, et de nouveaux restaurants et de nouveaux plats arrivent chaque semaine."
+        : "Ton compte est prêt. Désormais, les bons plats de Cotonou et d'Abomey-Calavi viennent à toi : tu choisis, tu commandes, et ton repas arrive <b>bien chaud</b>, directement à ta porte.")
+      + p((existing ? 'Une seule petite chose à faire pour en profiter pleinement :' : 'Pour profiter pleinement de WAYI, il te reste une seule petite chose à faire :') + ' <b>activer tes notifications</b>. Tu seras prévenu à chaque étape de ta commande (acceptée, en préparation, livreur en route, arrivé), et tu recevras en premier nos nouveaux plats, nos offres et les nouvelles fonctionnalités.')
       + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 16px;background:${SOFT};border-radius:16px;"><tr><td style="padding:18px 18px 4px;">
           <div style="${FONT}font-size:15px;font-weight:800;color:${BRAND_DARK};margin-bottom:12px;">Activer les notifications en 30 secondes</div>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -261,7 +263,7 @@ const welcomeClient = ({ name }) => {
           </table></td></tr></table>`
       + small('Sur iPhone : ouvre wayibenin.com dans Safari, touche Partager puis « Sur l\'écran d\'accueil », ouvre WAYI depuis la nouvelle icône, puis active les notifications.')
       + `<div style="height:10px"></div>` + button('Je me connecte et j\'active', SITE)
-      + small('Bon appétit, et bienvenue dans la famille WAYI !'),
+      + small(existing ? 'Bon appétit, et merci pour ta confiance !' : 'Bon appétit, et bienvenue dans la famille WAYI !'),
   });
 };
 
