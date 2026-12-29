@@ -377,6 +377,23 @@ router.post('/drivers/:id/resend-access', auth, adminAuth, async (req, res) => {
   res.json({ ok: !!r?.success, email: d.email, simulated: !!r?.simulated });
 });
 
+// POST /api/admin/merchants/:id/resend-access { showPassword? } : nouveau mot de passe temporaire
+// renvoye par e-mail au restaurant ; showPassword le renvoie aussi a l'equipe (envoi par WhatsApp si l'e-mail n'arrive pas)
+router.post('/merchants/:id/resend-access', auth, adminAuth, async (req, res) => {
+  const m = merchants.find(x => x.id === req.params.id);
+  if (!m) return res.status(404).json({ error: 'Compte restaurant introuvable' });
+  const tempPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-2).toUpperCase();
+  m.password = await bcrypt.hash(tempPassword, 10);
+  try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') await persistToDatabase(); } catch (_) {}
+  const r = restaurants.find(x => x.id === m.restaurantId);
+  const e = await sendEmail({
+    to: m.email,
+    subject: 'WAYI : vos identifiants restaurant',
+    html: mails.welcomeAccount({ name: m.name, role: `restaurant de ${r?.name || ''}`, email: m.email, password: tempPassword, url: 'https://admin.wayibenin.com', extra: 'Une fois connecté, tu pourras gérer ton menu, tes prix et recevoir tes commandes.' }),
+  });
+  res.json({ ok: !!e?.success, email: m.email, emailError: e?.success ? undefined : e?.error, ...(req.body?.showPassword ? { password: tempPassword } : {}) });
+});
+
 // POST /api/admin/clients/menu-mail { clientIds: [...] } : envoie le menu de la semaine par e-mail aux clients choisis
 router.post('/clients/menu-mail', auth, adminAuth, async (req, res) => {
   const ids = Array.isArray(req.body?.clientIds) ? req.body.clientIds.map(String) : [];
