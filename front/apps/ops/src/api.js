@@ -49,6 +49,7 @@ export const adminAPI = {
     create: (data) => adminApi.post('/admin/restaurants', data),
     update: (id, data) => adminApi.put(`/admin/restaurants/${id}`, data),
     remove: (id) => adminApi.delete(`/admin/restaurants/${id}`),
+    approve: (id, data = {}) => adminApi.post(`/admin/restaurants/${id}/approve`, data),
   },
   dishes: {
     list: (params) => adminApi.get('/admin/dishes', { params }),
