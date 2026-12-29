@@ -84,12 +84,16 @@ async function pickDishes(dishes, max = 4) {
     .filter(d => d && d.available !== false && d.active !== false && !d.hidden && !d.archived && d.image)
     .sort((a, b) => (b.ordersCount || 0) - (a.ordersCount || 0) || (b.rating || 0) - (a.rating || 0));
   const out = [];
+  const seen = new Set(); // un meme plat propose a plusieurs moments de la journee : une seule fois
   for (const d of list) {
     if (out.length >= max) break;
+    const key = String(d.name || '').trim().toLowerCase();
+    if (seen.has(key)) continue;
     const buf = await loadImage(d.image);
     if (!buf) continue;
     const meta = await sharp(buf).metadata().catch(() => null);
     if (!meta || Math.min(meta.width || 0, meta.height || 0) < MIN_SIDE) continue;
+    seen.add(key);
     out.push({ ...d, _buf: buf });
   }
   return out;
