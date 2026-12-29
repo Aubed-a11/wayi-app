@@ -113,6 +113,8 @@ merchantApi.interceptors.response.use(
 
 export const merchantAPI = {
   login: (data) => merchantApi.post('/merchants/login', data),
+  forgotPassword: (email) => merchantApi.post('/auth/forgot-password', { email }),
+  resetPassword: (email, code, password) => merchantApi.post('/auth/reset-password', { email, code, password }),
   registerStart: (data) => merchantApi.post('/merchants/register/start', data),
   registerResend: (email) => merchantApi.post('/merchants/register/resend', { email }),
   registerVerify: (email, code) => merchantApi.post('/merchants/register/verify', { email, code }),
