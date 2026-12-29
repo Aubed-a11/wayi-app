@@ -382,7 +382,10 @@ router.post('/drivers/:id/resend-access', auth, adminAuth, async (req, res) => {
 router.post('/merchants/:id/resend-access', auth, adminAuth, async (req, res) => {
   const m = merchants.find(x => x.id === req.params.id);
   if (!m) return res.status(404).json({ error: 'Compte restaurant introuvable' });
-  const tempPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-2).toUpperCase();
+  // Mot de passe choisi par l'equipe (simple, en minuscules) ou genere automatiquement
+  const chosen = String(req.body?.password || '').trim();
+  if (chosen && chosen.length < 6) return res.status(400).json({ error: 'Mot de passe : 6 caractères minimum' });
+  const tempPassword = chosen || Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-2).toUpperCase();
   m.password = await bcrypt.hash(tempPassword, 10);
   try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') await persistToDatabase(); } catch (_) {}
   const r = restaurants.find(x => x.id === m.restaurantId);

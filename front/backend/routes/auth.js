@@ -272,6 +272,7 @@ router.post('/reset-password', async (req, res) => {
     const hashed = await bcrypt.hash(String(password), 10);
     accounts.forEach(a => { a.password = hashed; });
     pendingResets.delete(email);
+    try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') await persistToDatabase(); } catch (_) {}
     res.json({ message: 'Mot de passe changé. Tu peux te connecter.' });
   } catch (err) {
     res.status(500).json({ error: 'Erreur serveur' });
