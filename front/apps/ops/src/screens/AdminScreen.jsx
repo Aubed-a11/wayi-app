@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   LayoutDashboard, Store, UtensilsCrossed, Receipt, Bike, PhoneCall, LogOut, Plus, Pencil, Trash2,
-  RefreshCw, Clock, TrendingUp, Wallet, ChefHat, MapPin, X, Search, Star, CircleAlert, Sparkles, Users, UserPlus, Shirt,
+  RefreshCw, Clock, TrendingUp, Wallet, ChefHat, MapPin, X, Search, Star, CircleAlert, Sparkles, Users, UserPlus, Shirt, Image as ImageIcon, Send, FileDown,
 } from 'lucide-react';
 import ModeAdmin from './ModeAdmin';
 import { useApp } from '../context/AppContext';
@@ -224,6 +224,24 @@ export default function AdminScreen() {
     setRestaurantForm({ name: r.name, icon: r.icon, logo: r.logo || '', tagline: r.tagline || '', zone: r.zone || '', lat: String(r.lat), lng: String(r.lng), prepTime: r.prepTime || '', momoMtn: r.momoMtn || '', momoMoov: r.momoMoov || '' });
     setModal('restaurant');
   };
+  // Affiche automatique : validation du restaurant, generation et envoi par e-mail (une seule fois)
+  const [posterBusy, setPosterBusy] = useState(null);
+  const approveRestaurant = async (r, force = false) => {
+    if (force && !confirm(`Renvoyer l'affiche à ${r.account?.email || 'ce restaurant'} ?`)) return;
+    setPosterBusy(r.id);
+    try {
+      const { data } = await adminAPI.restaurants.approve(r.id, { force });
+      alertMsg(data.message || 'Affiche prête');
+      reloadRestaurants();
+    } catch (err) {
+      const d = err.response?.data;
+      alertMsg((d?.error || "Génération de l'affiche impossible") + (d?.logoRequested ? ' Le logo a été demandé au restaurant par e-mail.' : ''));
+      reloadRestaurants();
+    }
+    setPosterBusy(null);
+  };
+  const alertMsg = (t) => { try { window.setTimeout(() => window.alert(t), 0); } catch { /* rien */ } };
+
   const removeRestaurant = async (id) => {
     if (!confirm('Retirer ce restaurant et tous ses plats ?')) return;
     await adminAPI.restaurants.remove(id);
@@ -571,12 +589,23 @@ export default function AdminScreen() {
                           </div>
                         </>
                       )}
+                      {r.poster?.png && (
+                        <div className="bo-resto-meta">
+                          <a href={r.poster.png} target="_blank" rel="noreferrer"><ImageIcon size={13} /> Affiche PNG</a>
+                          <a href={r.poster.pdf} target="_blank" rel="noreferrer"><FileDown size={13} /> PDF</a>
+                          <span>{r.poster.sentAt ? `Envoyée le ${new Date(r.poster.sentAt).toLocaleDateString('fr-FR')}` : 'Pas encore envoyée'}</span>
+                        </div>
+                      )}
+                      {!r.logo && r.logoRequestedAt && <div className="bo-resto-meta"><span><CircleAlert size={13} /> Logo demandé le {new Date(r.logoRequestedAt).toLocaleDateString('fr-FR')}</span></div>}
                       <div className="bo-resto-meta">
                         <span><Users size={13} /> {r.account ? r.account.email : 'Pas de compte restaurant'}</span>
                         <span><Receipt size={13} /> {r.ordersCount || 0} commande{(r.ordersCount || 0) > 1 ? 's' : ''}</span>
                       </div>
                       <div className="bo-actions">
                         <button className="bo-btn ghost" onClick={() => { setMenuFilter({ period: '', restaurantId: r.id, q: '', week: false }); setTab('menu'); }}><UtensilsCrossed size={14} /> Voir la carte</button>
+                        {!r.poster?.sentAt
+                          ? <button className="bo-btn" disabled={posterBusy === r.id} onClick={() => approveRestaurant(r)}><Send size={14} /> {posterBusy === r.id ? 'Création...' : "Valider et envoyer l'affiche"}</button>
+                          : <button className="bo-btn ghost" disabled={posterBusy === r.id} onClick={() => approveRestaurant(r, true)}><Send size={14} /> {posterBusy === r.id ? 'Création...' : 'Renvoyer'}</button>}
                         <button className="bo-icon-btn" onClick={() => editRestaurant(r)} aria-label="Modifier"><Pencil size={16} /></button>
                         <button className="bo-icon-btn danger" onClick={() => removeRestaurant(r.id)} aria-label="Supprimer"><Trash2 size={16} /></button>
                       </div>
