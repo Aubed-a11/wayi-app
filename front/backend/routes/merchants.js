@@ -471,6 +471,10 @@ router.post('/logo', auth, merchantAuth, (req, res) => {
   fs.writeFileSync(path.join(dir, name), buf);
   const base = (process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
   req.restaurant.logo = `${base}/uploads/logos/${name}`;
+  // Restaurant deja valide qui attendait son logo : l'affiche part automatiquement (une seule fois)
+  if (req.restaurant.approvedAt && !req.restaurant.poster?.sentAt) {
+    setTimeout(() => { try { require('./admin').approveRestaurant(req.restaurant).catch(() => {}); } catch (_) {} }, 1500);
+  }
   res.status(201).json({ url: req.restaurant.logo, message: 'Logo enregistré' });
 });
 

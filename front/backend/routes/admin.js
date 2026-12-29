@@ -135,8 +135,15 @@ router.post('/restaurants', auth, adminAuth, (req, res) => {
 router.put('/restaurants/:id', auth, adminAuth, (req, res) => {
   const momoErr = cleanMomoFields(req.body);
   if (momoErr) return res.status(400).json({ error: momoErr });
-  const restaurant = updateRestaurant(req.params.id, req.body);
+  // Champs de l'affiche geres uniquement par le serveur
+  const { poster: _p, approvedAt: _a, logoRequestedAt: _l, ...patch } = req.body || {};
+  const hadLogo = !!restaurants.find(x => x.id === req.params.id)?.logo;
+  const restaurant = updateRestaurant(req.params.id, patch);
   if (!restaurant) return res.status(404).json({ error: 'Restaurant introuvable' });
+  // Logo ajoute a un restaurant deja valide qui attendait : affiche envoyee automatiquement (une fois)
+  if (!hadLogo && restaurant.logo && restaurant.approvedAt && !restaurant.poster?.sentAt) {
+    setTimeout(() => approveRestaurant(restaurant).catch(() => {}), 1500);
+  }
   res.json({ restaurant, message: 'Restaurant mis à jour' });
 });
 
@@ -436,6 +443,76 @@ router.post('/clients/channel-mail', auth, adminAuth, async (req, res) => {
     results.push({ id: u.id, ok: !!r?.success });
   }
   res.json({ total: list.length, sent: results.filter(r => r.ok).length });
+});
+
+// POST /api/admin/restaurants/:id/approve { force?, to? }
+// Valide le restaurant (evenement restaurant.approved) : genere son affiche WAYI
+// (template + logo, nom, plats actifs avec photos et prix), l'enregistre dans sa fiche
+// et l'envoie par e-mail au restaurant, une seule fois (force: true pour renvoyer).
+async function approveRestaurant(r, { force = false, to: toIn = '' } = {}) {
+  const m = merchants.find(x => x.restaurantId === r.id);
+  const to = String(toIn || m?.email || '').trim();
+  const persist = () => { try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') persistToDatabase(); } catch (_) {} };
+  if (!r.approvedAt) r.approvedAt = new Date().toISOString();
+
+  // Logo obligatoire : generation bloquee, on le demande au restaurant (une seule fois)
+  if (!r.logo) {
+    let asked = false;
+    if (to && (!r.logoRequestedAt || force)) {
+      const e = await sendEmail({ to, subject: `Votre logo pour l'affiche ${r.name} x WAYI`, html: mails.restaurantLogoNeeded({ name: m?.name || r.name, restaurant: r.name }) });
+      if (e?.success) { r.logoRequestedAt = new Date().toISOString(); asked = true; }
+    }
+    persist();
+    return { status: 409, body: { error: "Logo du restaurant manquant : l'affiche n'est pas générée.", logoRequested: asked || !!r.logoRequestedAt } };
+  }
+
+  // Deja envoyee : pas de renvoi automatique (modification du profil, etc.)
+  if (r.poster?.sentAt && !force) return { status: 200, body: { poster: r.poster, alreadySent: true, message: "Affiche déjà envoyée. Utilise « Renvoyer » pour l'envoyer à nouveau." } };
+
+  const { rotationFor } = require('../data/store');
+  const online = rotationFor(r);
+  const mine = dishes.filter(d => d.restaurantId === r.id && d.available !== false)
+    .sort((a, b) => (online.has(b.id) ? 1 : 0) - (online.has(a.id) ? 1 : 0));
+  let out;
+  try {
+    const { generatePoster, savePoster } = require('../services/poster');
+    out = await generatePoster(r, mine);
+    savePoster(r, out);
+  } catch (err) {
+    if (err.code === 'NO_LOGO') return { status: 409, body: { error: "Le logo du restaurant est illisible : remplace-le par une image nette." } };
+    console.error('[Affiche]', err);
+    return { status: 500, body: { error: "Génération de l'affiche impossible pour le moment." } };
+  }
+  let sent = false;
+  if (to) {
+    const safe = String(r.name || 'restaurant').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'restaurant';
+    const e = await sendEmail({
+      to, subject: `Bienvenue sur WAYI : votre affiche ${r.name} est prête`,
+      html: mails.restaurantPoster({ name: m?.name || '', restaurant: r.name, png: r.poster.png, pdf: r.poster.pdf }),
+      attachments: [
+        { filename: `Affiche-${safe}-WAYI.png`, content: out.png, contentType: 'image/png' },
+        { filename: `Affiche-${safe}-WAYI.pdf`, content: out.pdf, contentType: 'application/pdf' },
+      ],
+    });
+    sent = !!e?.success;
+    if (sent) r.poster = { ...r.poster, sentAt: new Date().toISOString(), sentTo: to };
+  }
+  persist();
+  return { status: 200, body: { poster: r.poster, sent, dishesUsed: out.dishes.length, message: sent ? `Affiche envoyée à ${to}` : "Affiche générée (pas d'e-mail envoyé)" } };
+}
+
+router.post('/restaurants/:id/approve', auth, adminAuth, async (req, res) => {
+  const r = restaurants.find(x => x.id === req.params.id);
+  if (!r) return res.status(404).json({ error: 'Restaurant introuvable' });
+  const out = await approveRestaurant(r, { force: !!req.body?.force, to: req.body?.to });
+  res.status(out.status).json(out.body);
+});
+
+// GET /api/admin/restaurants/:id/poster : derniere affiche enregistree dans la fiche
+router.get('/restaurants/:id/poster', auth, adminAuth, (req, res) => {
+  const r = restaurants.find(x => x.id === req.params.id);
+  if (!r) return res.status(404).json({ error: 'Restaurant introuvable' });
+  res.json({ poster: r.poster || null, approvedAt: r.approvedAt || null, logo: !!r.logo });
 });
 
 // POST /api/admin/clients/push-mail { clientIds?: [...], all?: true, testEmail? } : rappelle aux clients d'activer leurs notifications
@@ -756,3 +833,4 @@ router.post('/telemarketing/calls', auth, adminAuth, (req, res) => {
 });
 
 module.exports = router;
+module.exports.approveRestaurant = approveRestaurant;
