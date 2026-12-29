@@ -71,9 +71,9 @@ const SERVICES = [
     ou: 'console.twilio.com',
   },
   {
-    id: 'firebase', label: 'Notifications push Firebase', besoin: 'inutile',
+    id: 'firebase', label: 'Notifications push Firebase (appli Android)', besoin: 'conseillé',
     keys: ['FIREBASE_PROJECT_ID', 'FIREBASE_CLIENT_EMAIL', 'FIREBASE_PRIVATE_KEY'],
-    pourquoi: "Plus nécessaire : les notifications passent par la boîte interne du serveur, sauvegardée dans ta base de données.",
+    pourquoi: "Fait sonner le téléphone même quand l'appli WAYI est complètement fermée. Sans lui, l'appli ne reçoit les alertes que lorsqu'elle est ouverte ou en arrière-plan.",
     ou: "console.firebase.google.com : créer le projet WAYI, Paramètres > Comptes de service > Générer une clé privée (project_id, client_email, private_key).",
   },
   {
