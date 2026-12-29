@@ -282,6 +282,8 @@ export default function LoginScreen() {
           onChange={e => set(k, e.target.value)}
           type={password ? (showPwd ? 'text' : 'password') : type}
           autoComplete={autoComplete}
+          // Pas de majuscule ni de correction automatique du telephone sur l'e-mail et le mot de passe
+          {...((password || type === 'email' || k === 'email') ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
           onKeyDown={e => { if (e.key === 'Enter' && onEnter) onEnter(); }}
         />
         {password && (
