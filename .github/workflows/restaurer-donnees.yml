@@ -1,0 +1,75 @@
+# Restaure les donnees WAYI (clients, restaurants, plats, commandes, livreurs) depuis
+# les sauvegardes faites automatiquement avant chaque mise a jour du serveur.
+# Lancement manuel : Actions > "Restaurer les donnees WAYI" > Run workflow.
+#   action = inspecter : liste les sauvegardes (nombres seulement, aucune donnee affichee)
+#   action = restaurer : arrete le serveur, remet la sauvegarde choisie, redemarre
+# L'etat actuel de la base est garde avant toute restauration.
+name: Restaurer les donnees WAYI
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "inspecter ou restaurer"
+        required: true
+        default: inspecter
+      fichier:
+        description: "nom du fichier a restaurer (vide = la plus recente avec de vraies donnees)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deployer-serveur
+  cancel-in-progress: false
+
+jobs:
+  restaurer:
+    runs-on: ubuntu-latest
+    env:
+      HOST: ${{ secrets.VPS_HOST || '76.13.37.17' }}
+      SSHPASS: ${{ secrets.VPS_PASSWORD }}
+      ACTION: ${{ github.event.inputs.action }}
+      FICHIER: ${{ github.event.inputs.fichier }}
+    steps:
+      - name: Preparer
+        run: sudo apt-get install -y -qq sshpass > /dev/null
+      - name: Inspecter ou restaurer
+        run: |
+          cat > script.sh <<'EOS'
+          set -e
+          B=/home/wayi/wayi-backend
+          D=/home/wayi/sauvegardes
+          echo "== Demarrage du VPS : $(uptime -s)"
+          last -x reboot shutdown 2>/dev/null | head -4 || true
+          echo "== Sauvegardes disponibles (nombres seulement)"
+          cd "$B"
+          node -e "
+          const fs=require('fs');const d='$D';
+          const f=fs.existsSync(d)?fs.readdirSync(d).filter(x=>x.endsWith('.json')).sort():[];
+          for(const x of f){try{const s=JSON.parse(fs.readFileSync(d+'/'+x,'utf8'));const n=k=>Array.isArray(s[k])?s[k].length:0;
+          console.log(x+' : '+n('users')+' clients, '+n('restaurants')+' restaurants, '+n('dishes')+' plats, '+n('orders')+' commandes, '+n('drivers')+' livreurs, '+n('merchants')+' comptes restaurant');}catch(e){console.log(x+' : illisible');}}
+          "
+          echo "== Lignes [Store] du journal du serveur"
+          grep -h "\[Store\]\|PostgreSQL\|ECONNREFUSED\|database" /home/wayi/.pm2/logs/wayi-backend-*.log 2>/dev/null | grep -v -i "password\|secret\|key=" | tail -15 || true
+          if [ "$ACTION" != "restaurer" ]; then echo "== Inspection seulement : rien n'a ete modifie."; exit 0; fi
+          if [ -n "$FICHIER" ]; then F="$D/$FICHIER"; else
+            F=$(node -e "
+            const fs=require('fs');const d='$D';
+            const f=fs.readdirSync(d).filter(x=>x.endsWith('.json')).sort().reverse();
+            for(const x of f){try{const s=JSON.parse(fs.readFileSync(d+'/'+x,'utf8'));if((s.users||[]).length>1||(s.restaurants||[]).length>2){console.log(d+'/'+x);break;}}catch(e){}}
+            ")
+          fi
+          [ -f "$F" ] || { echo "Fichier introuvable : $F"; exit 1; }
+          echo "== Restauration de $(basename $F)"
+          wayi-pm2 stop wayi-backend
+          node scripts/restaurer-sauvegarde.js "$F" --confirmer
+          wayi-pm2 start wayi-backend
+          sleep 8
+          curl -s https://api.wayibenin.com/health | head -c 200; echo
+          grep -h "\[Store\]" /home/wayi/.pm2/logs/wayi-backend-out*.log 2>/dev/null | tail -3 || true
+          EOS
+          sshpass -e scp -o StrictHostKeyChecking=accept-new script.sh root@$HOST:/root/restaurer-wayi.sh
+          sshpass -e ssh -o StrictHostKeyChecking=accept-new root@$HOST "ACTION='$ACTION' FICHIER='$FICHIER' bash /root/restaurer-wayi.sh"
