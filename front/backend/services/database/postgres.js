@@ -78,7 +78,7 @@ async function ensureSchema() {
  * Charge l'état sauvegardé depuis PostgreSQL.
  * @returns {Promise<object|null>} l'objet d'état, ou null si absent/non configuré.
  */
-async function loadAppState() {
+async function loadAppState({ throwOnError = false } = {}) {
   const p = getPool();
   if (!p) return null;
   try {
@@ -87,6 +87,9 @@ async function loadAppState() {
     return rows[0]?.data || null;
   } catch (err) {
     console.warn('[Postgres] Échec du chargement de l\'état :', err.message);
+    // Au demarrage, une base injoignable ne doit JAMAIS etre prise pour une base vide :
+    // sinon les donnees de demo ecraseraient les vraies donnees a la premiere sauvegarde.
+    if (throwOnError) throw err;
     return null;
   }
 }
