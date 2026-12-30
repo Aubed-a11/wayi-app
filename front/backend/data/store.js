@@ -799,7 +799,7 @@ function latestBackupFile() {
   if (process.env.DATA_FILE) return fs.existsSync(process.env.DATA_FILE) ? process.env.DATA_FILE : null;
   const dir = path.join(__dirname, 'sauvegarde');
   if (!fs.existsSync(dir)) return null;
-  const files = fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort();
+  const files = fs.readdirSync(dir).filter(f => f.startsWith('auto-') && f.endsWith('.json')).sort();
   return files.length ? path.join(dir, files[files.length - 1]) : null;
 }
 
@@ -818,15 +818,51 @@ function hydrateFromBackupFile() {
   }
 }
 
+// Vrai tant que l'etat de la base n'a pas pu etre lu au demarrage : aucune sauvegarde
+// n'est alors faite, pour ne jamais ecraser les vraies donnees par celles de demo.
+let persistBlocked = false;
+
 async function hydrateFromDatabase() {
   if (!getPool()) { hydrateFromBackupFile(); return; } // Pas de base : on reprend la sauvegarde si elle existe
-  const saved = await loadAppState();
+  // Apres un redemarrage du VPS, PostgreSQL peut mettre un moment a etre pret : on reessaie.
+  let saved = null, ok = false;
+  for (let i = 1; i <= 30 && !ok; i++) {
+    try { saved = await loadAppState({ throwOnError: true }); ok = true; }
+    catch (e) {
+      console.warn(`[Store] Base injoignable (essai ${i}/30) : ${e.message}`);
+      await new Promise(r => setTimeout(r, 5000));
+    }
+  }
+  if (!ok) {
+    persistBlocked = true;
+    console.error('[Store] ATTENTION : base injoignable au demarrage. Aucune sauvegarde ne sera faite tant que le serveur n\'aura pas ete redemarre avec la base disponible.');
+    // On essaie quand meme de servir la derniere sauvegarde fichier, en lecture.
+    hydrateFromBackupFile();
+    return;
+  }
   if (saved) {
     restoreState(saved);
     console.log(`[Store] État restauré depuis PostgreSQL (${orders.length} commande(s), ${users.length} utilisateur(s), ${restaurants.length} restaurant(s)).`);
   } else {
     console.log('[Store] Aucun état sauvegardé en base pour le moment — démarrage avec les données de démo (elles seront sauvegardées automatiquement).');
   }
+}
+
+// Copie fichier de l'etat toutes les heures (data/sauvegarde/auto-AAAAMMJJ-HH.json),
+// 72 dernieres gardees : permet de revenir en arriere meme si la base est ecrasee.
+let lastFileBackupHour = '';
+function hourlyFileBackup(state) {
+  try {
+    const fs = require('fs'), path = require('path');
+    const d = new Date();
+    const tag = d.toISOString().slice(0, 13).replace(/[-T]/g, '');
+    if (tag === lastFileBackupHour) return;
+    const dir = path.join(__dirname, 'sauvegarde'); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `auto-${tag.slice(0, 8)}-${tag.slice(8)}.json`), JSON.stringify(state));
+    lastFileBackupHour = tag;
+    const autos = fs.readdirSync(dir).filter(f => f.startsWith('auto-') && f.endsWith('.json')).sort();
+    for (const f of autos.slice(0, Math.max(0, autos.length - 72))) fs.unlinkSync(path.join(dir, f));
+  } catch (e) { console.warn('[Store] Copie horaire impossible :', e.message); }
 }
 
 // Remplace les mots de passe de démonstration par ceux définis dans l'environnement du serveur (.env).
@@ -862,10 +898,12 @@ function applySecurityOverrides() {
 // évite deux sauvegardes qui se chevaucheraient si l'une prend plus de temps que prévu.
 let saveInFlight = false;
 async function persistToDatabase() {
-  if (!getPool() || saveInFlight) return false;
+  if (!getPool() || saveInFlight || persistBlocked) return false;
   saveInFlight = true;
   try {
-    return await saveAppState(snapshotState());
+    const state = snapshotState();
+    hourlyFileBackup(state);
+    return await saveAppState(state);
   } finally {
     saveInFlight = false;
   }
