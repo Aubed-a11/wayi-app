@@ -6,6 +6,7 @@ import { StatusBar, Spinner } from '../components/UI';
 import { merchantAPI } from '../api';
 import DriverTracking from '../components/DriverTracking';
 import { notifyPhone, askNotificationPermission } from '../lib/native';
+import { startRinging, stopRinging } from '../lib/ringer';
 import PushBanner from '../components/PushBanner';
 import { Ico } from '../components/Ico3D';
 
@@ -72,10 +73,17 @@ export default function MerchantScreen() {
     }
   }, []);
 
+  // Sonnerie forte tant qu'une commande attend d'etre acceptee
+  useEffect(() => {
+    const waiting = (orders || []).some(x => x.status === 'pending');
+    if (waiting) startRinging(); else stopRinging();
+  }, [orders]);
+  useEffect(() => () => stopRinging(), []);
+
   useEffect(() => {
     if (!state.merchantToken) return;
     loadAll();
-    const poll = setInterval(loadAll, 15000); // rafraîchit les commandes automatiquement
+    const poll = setInterval(loadAll, 10000); // rafraîchit les commandes automatiquement
     return () => clearInterval(poll);
   }, [state.merchantToken]);
 
