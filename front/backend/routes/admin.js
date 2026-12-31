@@ -472,6 +472,25 @@ router.post('/clients/feast-mail', auth, adminAuth, async (req, res) => {
   res.json({ total: list.length, sent });
 });
 
+// POST /api/admin/clients/new-year-mail { lunchIds: [...], dinnerIds: [...], pitches: {...}, all?: true, testEmail? }
+router.post('/clients/new-year-mail', auth, adminAuth, async (req, res) => {
+  const { getMenu } = require('../data/store');
+  const menu = getMenu({});
+  const pitches = req.body?.pitches || {};
+  const pick = (ids) => (Array.isArray(ids) ? ids : []).map(String).map(id => menu.find(d => d.id === id)).filter(Boolean).map(d => ({ name: d.name, price: d.price, image: d.image, pitch: pitches[d.id] || '' }));
+  const lunch = pick(req.body?.lunchIds), dinner = pick(req.body?.dinnerIds);
+  if (!lunch.length && !dinner.length) return res.status(400).json({ error: 'Plats introuvables' });
+  let list = req.body?.testEmail ? [{ email: String(req.body.testEmail), name: 'WAYI' }] : (req.body?.all ? users.slice() : []);
+  list = list.filter(u => u?.email && (req.body?.testEmail || !/@wayibenin\.com$/i.test(u.email)));
+  if (!list.length) return res.status(400).json({ error: 'Aucun destinataire' });
+  let sent = 0;
+  for (const u of list) {
+    const r = await sendEmail({ to: u.email, subject: "Dernier jour de l'année : on t'apporte le déjeuner et le dîner", html: mails.newYearFeast({ name: u.name, lunch, dinner }) });
+    if (r?.success) sent++;
+  }
+  res.json({ total: list.length, sent });
+});
+
 // POST /api/admin/clients/channel-mail { clientIds?: [...], all?: true } : invite les clients à suivre la chaîne WhatsApp WAYI
 router.post('/clients/channel-mail', auth, adminAuth, async (req, res) => {
   let list = Array.isArray(req.body?.clientIds) ? users.filter(u => req.body.clientIds.map(String).includes(u.id)) : (req.body?.all ? users.slice() : []);
