@@ -86,22 +86,60 @@ async function pushTo(account, { title, body, data = {} }) {
 // Sans attendre : une notification ne doit jamais ralentir une action
 const fire = (p) => { Promise.resolve(p).catch(() => {}); };
 
+// Numero WhatsApp au format international (Benin) : "01 96 02 30 78" -> "2290196023078"
+function waNumber(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('229')) return d;
+  if (d.length === 10 && d.startsWith('01')) return '229' + d;
+  if (d.length === 8) return '22901' + d;
+  return d;
+}
+function restaurantOf(order) {
+  try { return require('../data/store').restaurants.find(r => r.id === order.restaurantId) || null; } catch { return null; }
+}
+const waReady = () => !!(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
+const fmt = (n) => Number(n || 0).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ');
+
 function newOrderToRestaurant(order) {
-  merchants.filter(m => m.restaurantId === order.restaurantId).forEach(m => fire(pushTo(m, {
+  const itemsTxt = (order.items || []).map(i => `${i.qty} x ${i.name}`).join(', ');
+  const ms = merchants.filter(m => m.restaurantId === order.restaurantId);
+  ms.forEach(m => fire(pushTo(m, {
     title: 'Nouvelle commande WAYI',
-    body: `${(order.items || []).map(i => `${i.qty} x ${i.name}`).join(', ').slice(0, 120)} · ouvre l'appli pour l'accepter`,
+    body: `${itemsTxt.slice(0, 120)} · ouvre l'appli pour l'accepter`,
     data: { type: 'new_order', orderId: order.id },
   })));
+  // E-mail et WhatsApp : ne demandent aucune autorisation sur le telephone
+  const { sendEmail, sendWhatsApp } = require('./notifications');
+  const resto = restaurantOf(order);
+  const emails = [...new Set(ms.map(m => m.email).filter(Boolean))];
+  const lines = (order.items || []).map(i => `<tr><td style="padding:4px 8px">${i.qty} x ${i.name}</td><td style="padding:4px 8px;text-align:right">${fmt((i.price || 0) * (i.qty || 1))} F</td></tr>`).join('');
+  const html = `<p>Bonjour,</p><p><strong>Vous avez une nouvelle commande sur WAYI : ${order.id}.</strong></p>
+    <table style="border-collapse:collapse;margin:8px 0">${lines}</table>
+    <p>Total des plats : <strong>${fmt(order.subtotal || order.total)} FCFA</strong></p>
+    <p>Ouvrez vite votre espace restaurant pour l'accepter : <a href="https://admin.wayibenin.com/">admin.wayibenin.com</a></p>
+    <p>Pensez à garder votre espace ouvert et vos notifications activées.</p><p>L'équipe WAYI</p>`;
+  emails.forEach(to => fire(sendEmail({ to, subject: `Nouvelle commande WAYI ${order.id}`, html })));
+  const phones = [...new Set([...ms.map(m => m.phone), resto?.phone].map(waNumber).filter(Boolean))];
+  const text = `WAYI : nouvelle commande ${order.id}\n${itemsTxt}\nTotal des plats : ${fmt(order.subtotal || order.total)} FCFA\n\nAcceptez-la vite sur admin.wayibenin.com`;
+  if (waReady()) phones.forEach(to => fire(sendWhatsApp({ to, text, type: process.env.WHATSAPP_TEMPLATE_NEW_ORDER ? 'template' : 'text', templateName: 'wayi_new_order', templateData: { orderId: order.id, items: itemsTxt.slice(0, 200) } })));
 }
 
 function pingToDriver(driverId, order) {
   const d = drivers.find(x => x.id === driverId);
   if (!d) return;
+  const gain = Math.round((order.deliveryFee || 0) * 0.8);
   fire(pushTo(d, {
     title: 'Nouvelle course WAYI',
-    body: `${order.restaurantName} · gain ${Math.round((order.deliveryFee || 0) * 0.8)} FCFA · accepte vite, elle expire`,
+    body: `${order.restaurantName} · gain ${gain} FCFA · accepte vite, elle expire`,
     data: { type: 'ping', orderId: order.id },
   }));
+  const to = waNumber(d.phone);
+  if (to && waReady()) {
+    const { sendWhatsApp } = require('./notifications');
+    fire(sendWhatsApp({ to, text: `WAYI : nouvelle course disponible\nGain : ${gain} FCFA\n\nOuvrez vite driver.wayibenin.com pour l'accepter, elle expire.`, type: process.env.WHATSAPP_TEMPLATE_NEW_COURSE ? 'template' : 'text', templateName: 'wayi_new_course', templateData: { gain: String(gain) } }));
+  }
 }
 
 // Restaurant : livreur trouve, plat recupere, commande livree
