@@ -434,6 +434,25 @@ router.post('/clients/announce', auth, adminAuth, async (req, res) => {
   res.json({ total: list.length, withPush });
 });
 
+// POST /api/admin/announce { target: 'merchants' | 'drivers', title, body } : message WAYI dans l'espace
+// des restaurants ou des livreurs (boite de notifications + notification du telephone quand elle est activee)
+router.post('/announce', auth, adminAuth, async (req, res) => {
+  const title = String(req.body?.title || '').trim().slice(0, 80);
+  const body = String(req.body?.body || '').trim().slice(0, 400);
+  const target = req.body?.target;
+  if (!title || !body) return res.status(400).json({ error: 'Titre et message requis' });
+  const list = target === 'merchants' ? merchants.slice() : target === 'drivers' ? drivers.slice() : null;
+  if (!list) return res.status(400).json({ error: "target doit etre 'merchants' ou 'drivers'" });
+  const { pushTo } = require('../services/push');
+  let withPush = 0;
+  for (const a of list) {
+    if ((a.webPushSubs || []).length || (a.fcmTokens || []).length) withPush++;
+    try { await pushTo(a, { title, body, data: { type: 'announce' } }); } catch (_) { /* on continue */ }
+  }
+  try { const { persistToDatabase } = require('../data/store'); if (typeof persistToDatabase === 'function') persistToDatabase(); } catch (_) {}
+  res.json({ total: list.length, withPush, names: list.map(a => a.name || a.restaurantName || '') });
+});
+
 // POST /api/admin/clients/feast-mail { all: true, dishIds: [...], pitches: {...}, testEmail? } : e-mail festif du dimanche
 router.post('/clients/feast-mail', auth, adminAuth, async (req, res) => {
   const { getMenu } = require('../data/store');
