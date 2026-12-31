@@ -491,6 +491,38 @@ router.post('/clients/new-year-mail', auth, adminAuth, async (req, res) => {
   res.json({ total: list.length, sent });
 });
 
+// POST /api/admin/greeting-mail { target: 'clients' | 'merchants', subject, message, imageData (base64 jpg/png), ext, testEmail? }
+// Carte de voeux ou affiche : l'image est enregistree sur le serveur et montree dans l'e-mail (et jointe)
+router.post('/greeting-mail', auth, adminAuth, async (req, res) => {
+  const fs = require('fs'), path = require('path');
+  const subject = String(req.body?.subject || '').trim().slice(0, 120);
+  const message = String(req.body?.message || '').trim().slice(0, 800);
+  const ext = req.body?.ext === 'png' ? 'png' : 'jpg';
+  const b64 = String(req.body?.imageData || '');
+  if (!subject || !b64) return res.status(400).json({ error: 'Objet et image requis' });
+  const buf = Buffer.from(b64, 'base64');
+  if (buf.length < 1000 || buf.length > 8 * 1024 * 1024) return res.status(400).json({ error: 'Image invalide' });
+  const dir = path.join(__dirname, '..', 'uploads', 'annonces'); fs.mkdirSync(dir, { recursive: true });
+  const name = `annonce-${Date.now()}.${ext}`; fs.writeFileSync(path.join(dir, name), buf);
+  const url = `https://api.wayibenin.com/uploads/annonces/${name}`;
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let list;
+  if (req.body?.testEmail) list = [{ email: String(req.body.testEmail), name: '' }];
+  else if (req.body?.target === 'merchants') list = merchants.map(m => ({ email: m.email, name: m.name }));
+  else if (req.body?.target === 'clients') list = users.map(u => ({ email: u.email, name: u.name }));
+  else return res.status(400).json({ error: "target doit etre 'clients' ou 'merchants'" });
+  list = list.filter(u => u.email && (req.body?.testEmail || !/@wayibenin\.com$/i.test(u.email)));
+  const seen = new Set(); list = list.filter(u => { const k = u.email.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  let sent = 0;
+  for (const u of list) {
+    const first = esc(String(u.name || '').split(' ')[0] || '');
+    const html = `${first ? `<p>Bonjour ${first},</p>` : ''}${message ? `<p>${esc(message)}</p>` : ''}<p style="margin:16px 0"><img src="${url}" alt="${esc(subject)}" width="540" style="display:block;width:100%;max-width:540px;height:auto;border-radius:12px"></p><p>L'équipe WAYI</p>`;
+    const r = await sendEmail({ to: u.email, subject, html, attachments: [{ filename: `WAYI-${name}`, content: buf }] });
+    if (r?.success) sent++;
+  }
+  res.json({ total: list.length, sent, url });
+});
+
 // POST /api/admin/clients/channel-mail { clientIds?: [...], all?: true } : invite les clients à suivre la chaîne WhatsApp WAYI
 router.post('/clients/channel-mail', auth, adminAuth, async (req, res) => {
   let list = Array.isArray(req.body?.clientIds) ? users.filter(u => req.body.clientIds.map(String).includes(u.id)) : (req.body?.all ? users.slice() : []);
