@@ -13,6 +13,11 @@ const TWILIO_NUM = process.env.TWILIO_PHONE_NUMBER     || '';
 
 // ── TEMPLATES WHATSAPP ────────────────────────────────────────
 const WA_TEMPLATES = {
+  // Modeles a creer et faire approuver dans Meta (WhatsApp Manager), langue fr :
+  // wayi_new_order  : "Nouvelle commande WAYI {{1}} : {{2}}. Acceptez-la vite sur admin.wayibenin.com"
+  // wayi_new_course : "Nouvelle course WAYI disponible, gain {{1}} FCFA. Ouvrez vite driver.wayibenin.com"
+  wayi_new_order: (d) => ({ type: 'template', template: { name: process.env.WHATSAPP_TEMPLATE_NEW_ORDER || 'wayi_new_order', language: { code: 'fr' }, components: [{ type: 'body', parameters: [{ type: 'text', text: d.orderId }, { type: 'text', text: d.items }] }] } }),
+  wayi_new_course: (d) => ({ type: 'template', template: { name: process.env.WHATSAPP_TEMPLATE_NEW_COURSE || 'wayi_new_course', language: { code: 'fr' }, components: [{ type: 'body', parameters: [{ type: 'text', text: d.gain }] }] } }),
   order_confirmed: (data) => ({
     type: 'template',
     template: {
