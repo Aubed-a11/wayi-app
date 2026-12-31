@@ -225,6 +225,52 @@ const sundayFeast = ({ name, dishes = [], url = SITE }) => {
   return layout({ preheader: `${first}, dernier dimanche de l'année : on t'apporte le déjeuner en famille.`, body });
 };
 
+// E-mail du 31 decembre : propositions pour le dejeuner et le diner
+const newYearFeast = ({ name, lunch = [], dinner = [], url = SITE }) => {
+  const first = esc(String(name || '').split(' ')[0] || '');
+  const card = (d) => `<tr><td style="padding:0 0 14px;">
+    <a href="${url}" style="text-decoration:none;display:block;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #F0E6DC;">
+      <tr><td style="padding:0;line-height:0;"><img src="${esc(d.image)}" width="500" alt="${esc(String(d.name).trim())}" style="display:block;width:100%;height:190px;object-fit:cover;border:0;"></td></tr>
+      <tr><td style="padding:14px 16px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td style="${FONT}font-size:17px;font-weight:900;color:${INK};line-height:1.3;">${esc(String(d.name).trim())}</td>
+          <td align="right" style="white-space:nowrap;"><span style="${FONT}display:inline-block;padding:6px 12px;border-radius:999px;background:${BRAND};color:#ffffff;font-size:14px;font-weight:900;">${Number(d.price || 0).toLocaleString('fr-FR')} F</span></td>
+        </tr></table>
+        ${d.pitch ? `<div style="${FONT}margin-top:6px;font-size:13.5px;line-height:1.5;color:${MUTED};">${esc(d.pitch)}</div>` : ''}
+      </td></tr>
+    </table></a></td></tr>`;
+  const section = (label, hint, list) => list.length ? `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 12px;"><tr>
+      <td style="${FONT}font-size:21px;font-weight:900;color:${INK};">${label}</td>
+      <td align="right" style="${FONT}font-size:13px;font-weight:700;color:${BRAND_DARK};white-space:nowrap;">${hint}</td>
+    </tr></table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${list.map(card).join('')}</table>` : '';
+  const body = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:22px;overflow:hidden;background:${BRAND};background-image:linear-gradient(135deg,#FF8A2B,${BRAND},${BRAND_DARK});">
+      <tr><td style="padding:28px 24px 26px;">
+        <div style="${FONT}font-size:14px;font-weight:700;color:#FFE7D3;">Bonjour ${first},</div>
+        <div style="${FONT}margin-top:8px;font-size:30px;line-height:1.12;font-weight:900;color:#ffffff;letter-spacing:-0.5px;">Dernier jour<br>de l'année !</div>
+        <div style="${FONT}margin-top:12px;font-size:15px;line-height:1.55;color:#FFF4EB;">Pour finir 2026 en beauté, fais-nous plaisir et fais-toi plaisir : commande ton déjeuner et ton dîner sur WAYI. Pendant que tu prépares la fête avec tes proches, on t'apporte de bons plats tout chauds jusqu'à ta porte.</div>
+        <div style="height:16px;"></div>
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:14px;background:#ffffff;">
+          <a href="${url}" style="${FONT}display:inline-block;padding:14px 28px;font-size:15.5px;font-weight:900;color:${BRAND_DARK};text-decoration:none;border-radius:14px;">Je commande maintenant</a>
+        </td></tr></table>
+      </td></tr>
+    </table>
+    ${section('Pour le déjeuner', 'de 12h à 15h', lunch)}
+    ${section('Pour le dîner', 'dès 19h', dinner)}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;border-radius:20px;background:${INK};background-image:linear-gradient(135deg,${INK},#3A1D12);">
+      <tr><td align="center" style="padding:24px 22px;">
+        <div style="${FONT}font-size:20px;font-weight:900;color:#ffffff;">Merci d'avoir été avec nous en 2026 !</div>
+        <div style="${FONT}margin-top:6px;font-size:14px;color:#E5E7EB;">Toute l'équipe WAYI te souhaite une très belle fête et une excellente année 2027.</div>
+        <div style="height:14px;"></div>${button('Passe ta commande', url)}
+      </td></tr>
+    </table>
+    ${small('Livraison à Cotonou, Abomey-Calavi et environs. Paiement par Mobile Money ou à la livraison.')}`;
+  return layout({ preheader: `${first}, dernier jour de l'année : ton déjeuner et ton dîner livrés par WAYI.`, body });
+};
+
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEAQ3gChq6FlEhhgQ35';
 const channelInvite = ({ name, url = CHANNEL_URL }) => layout({
   preheader: 'WAYI a sa chaîne WhatsApp officielle : abonne-toi.',
@@ -292,4 +338,4 @@ const restaurantLogoNeeded = ({ name, restaurant }) => layout({
     + button('Ajouter mon logo', 'https://admin.wayibenin.com'),
 });
 
-module.exports = { restaurantPoster, restaurantLogoNeeded, welcomeClient, layout, wrap, title, p, small, codeBox, infoBox, button, verificationCode, passwordReset, welcomeAccount, orderConfirmed, orderDelivered, orderCancelled, weeklyMenu, channelInvite, sundayFeast, SITE };
+module.exports = { restaurantPoster, restaurantLogoNeeded, welcomeClient, layout, wrap, title, p, small, codeBox, infoBox, button, verificationCode, passwordReset, welcomeAccount, orderConfirmed, orderDelivered, orderCancelled, weeklyMenu, channelInvite, sundayFeast, newYearFeast, SITE };
